@@ -279,6 +279,21 @@ label.fl{color:#c6d4ca}
 .rp-table th.num{text-align:right}
 .rp-table tfoot td{background:#f1ead6;font-weight:800;border-top:2px solid #d9a94a}
 .rp-empty{padding:26px 12px;text-align:center;color:#68766b;font-weight:700}
+.rp-cal-month{margin-top:16px}.rp-cal-month:first-of-type{margin-top:10px}
+.rp-cal-mhead{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:7px}
+.rp-cal-mhead b{font-size:16px}.rp-cal-mhead span{color:#68766b;font-size:12px;font-weight:700;white-space:nowrap}
+.rp-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.rp-cal .dow{text-align:center;color:#68766b;font-size:11px;font-weight:800;padding:2px 0}
+.rp-cal .cell{min-height:56px;border:1px solid #e2e7e1;border-radius:9px;padding:6px 7px;background:#f7f8f5;color:#9aa79d;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.rp-cal .cell .d{font-size:12px;font-weight:800;line-height:1}
+.rp-cal .cell .a{font-size:12px;font-weight:800;line-height:1.1;white-space:nowrap}
+.rp-cal .cell.out{opacity:.42;background:#ecefec}
+.rp-cal .cell.best{border:2px solid #d9a94a;box-shadow:0 0 0 2px rgba(217,169,74,.25)}
+.rp-cal .cell .tag{font-size:8px;letter-spacing:.08em;font-weight:800;color:#b9822e;line-height:1}
+.rp-cal-legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:12px;color:#46554a;font-size:12px;font-weight:700}
+.rp-cal-scale{display:inline-flex;gap:3px;vertical-align:middle;margin:0 5px}
+.rp-cal-scale i{width:16px;height:10px;border-radius:3px;display:inline-block;border:1px solid #dfe5df}
+@media(max-width:560px){.rp-cal{gap:3px}.rp-cal .cell{min-height:48px;padding:5px 4px;border-radius:7px}.rp-cal .cell .a{font-size:10px}.rp-cal .cell .d{font-size:11px}}
 .rp-foot{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;padding:13px 18px;border-top:1px solid #e2e7e1;color:#68766b;font-size:12px;font-weight:700;background:#fff}
 .rp-foot .tag{color:#17211b}.rp-foot .tag span{color:#b9822e}
 @media(max-width:560px){.report-bar{gap:6px}.report-bar .btn{padding:9px 9px;font-size:13px}.report-bar .rtitle{font-size:14px}.rp-head{grid-template-columns:58px 1fr;padding:17px}.rp-head img{width:58px;height:58px}.rp-title{font-size:34px}.rp-body{padding:11px}}
@@ -499,6 +514,11 @@ label.fl{color:#c6d4ca}
   <input class="inp" type="date" id="fDate">
   <label class="fl" for="fCat">Category</label>
   <select class="inp" id="fCat"></select>
+  <div class="inline-form" id="newCatRow" style="display:none">
+    <input class="inp" id="newCatName" type="text" placeholder="New category name, e.g. Advance salary" autocomplete="off">
+    <button class="btn" type="button" id="newCatAdd">Add</button>
+    <button class="btn ghost" type="button" id="newCatCancel">Cancel</button>
+  </div>
   <div class="sec">💳 AMOUNT</div>
   <p class="hint">Fill either, or both, to log cash and bank for this date in one go</p>
   <div class="amt-grid">
@@ -835,29 +855,57 @@ function renderLedger(){
 
 /* ---------- entry form ---------- */
 var formType="income",editingId=null;
+var ADD_CAT_VALUE="__add_new_category__",prevCat="";
+function fillCatOptions(selected){
+  var cats=state.cats[formType].slice();
+  if(selected&&cats.indexOf(selected)===-1)cats.push(selected);
+  $("fCat").innerHTML=cats.map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>';}).join("")+
+    '<option value="'+ADD_CAT_VALUE+'">➕ Add new category…</option>';
+  if(selected)$("fCat").value=selected;
+  if($("fCat").value!==ADD_CAT_VALUE)prevCat=$("fCat").value;
+}
+function hideNewCatRow(){$("newCatRow").style.display="none";$("newCatName").value="";}
 function setFormType(t){
   formType=t;
   $("togInc").className=t==="income"?"on-inc":"";$("togExp").className=t==="expense"?"on-exp":"";
-  var cats=state.cats[t];
-  $("fCat").innerHTML=cats.map(function(c){return '<option>'+esc(c)+'</option>';}).join("");
+  hideNewCatRow();
+  fillCatOptions(state.cats[t][0]);
+}
+function cancelNewCat(){
+  hideNewCatRow();
+  fillCatOptions(prevCat||state.cats[formType][0]);
+}
+function confirmNewCat(){
+  var v=$("newCatName").value.trim().replace(/\s+/g," ");
+  if(!v){toast("Type the new category name");$("newCatName").focus();return;}
+  var existing=state.cats[formType].filter(function(c){return c.toLowerCase()===v.toLowerCase();})[0];
+  if(existing){
+    hideNewCatRow();fillCatOptions(existing);
+    toast("Category already exists — selected ✓");return;
+  }
+  state.cats[formType].push(v);
+  save();renderSettings();
+  hideNewCatRow();fillCatOptions(v);
+  toast("Category added ✓");
 }
 function openEntry(type,entry,dateOverride){
   editingId=entry?entry.id:null;
   setFormType(type);
   $("fDate").value=entry?entry.date:(dateOverride||todayStr());
-  if(entry)$("fCat").value=entry.category;
+  if(entry)fillCatOptions(entry.category);
   $("fCash").value=entry&&entry.cash?entry.cash:"";
   $("fBank").value=entry&&entry.bank?entry.bank:"";
   $("fNotes").value=entry?(entry.notes||""):"";
   $("saveNextBtn").style.display=editingId?"none":"";
   $("entryWrap").classList.add("on");
 }
-function closeEntry(){$("entryWrap").classList.remove("on");}
+function closeEntry(){hideNewCatRow();$("entryWrap").classList.remove("on");}
 function saveEntry(nextDay){
   var cash=parseFloat($("fCash").value)||0,bank=parseFloat($("fBank").value)||0;
   if(cash<0||bank<0){toast("Amounts cannot be negative");return;}
   if(!cash&&!bank){toast("Enter a cash or bank amount");return;}
   if(!$("fDate").value){toast("Pick a date");return;}
+  if($("fCat").value===ADD_CAT_VALUE){toast("Add the new category first, or tap Cancel");$("newCatName").focus();return;}
   var data={type:formType,date:$("fDate").value,category:$("fCat").value,cash:cash,bank:bank,notes:$("fNotes").value.trim()};
   if(editingId){var e=state.entries.find(function(x){return x.id===editingId;});if(e)Object.assign(e,data);toast("Entry updated");}
   else{data.id=uid();state.entries.push(data);toast(formType==="income"?"Income saved ✓":"Expense saved ✓");}
@@ -1025,12 +1073,42 @@ function reportData(r){
   var partners=(state.partners||[]).map(function(p){return{name:p.name,share:+p.share||0,amount:t.net*(+p.share||0)/100};});
   var partnerTotalShare=partners.reduce(function(s,p){return s+p.share;},0);
   var peak=buckets.slice().sort(function(a,b){return b.inc-a.inc;})[0]||{inc:0,label:"—"};
+  /* Daily income calendar: per-day income for the report period. */
+  var dailyIncome={},calBest={date:"",amount:0};
+  list.forEach(function(e){
+    if(e.type!=="income")return;
+    var amt=(+e.cash||0)+(+e.bank||0);
+    dailyIncome[e.date]=(dailyIncome[e.date]||0)+amt;
+  });
+  Object.keys(dailyIncome).forEach(function(ds){
+    if(dailyIncome[ds]>calBest.amount)calBest={date:ds,amount:dailyIncome[ds]};
+  });
+  var allMonths=[],mc=new Date(start.getFullYear(),start.getMonth(),1),mend=new Date(end.getFullYear(),end.getMonth(),1);
+  while(mc<=mend){
+    var mk=mc.getFullYear()+"-"+String(mc.getMonth()+1).padStart(2,"0"),mtot=0;
+    Object.keys(dailyIncome).forEach(function(ds){if(ds.slice(0,7)===mk)mtot+=dailyIncome[ds];});
+    allMonths.push({y:mc.getFullYear(),m:mc.getMonth()+1,key:mk,total:mtot,
+      label:mc.toLocaleDateString("en-IN",{month:"long",year:"numeric"})});
+    mc=new Date(mc.getFullYear(),mc.getMonth()+1,1);
+  }
+  var calMonths,calNote="";
+  if(allMonths.length<=1){calMonths=allMonths;}
+  else{
+    calMonths=allMonths.filter(function(mo){return mo.total>0;});
+    if(!calMonths.length)calMonths=[allMonths[0]];
+    else if(calMonths.length<allMonths.length)calNote="Months with income shown ("+calMonths.length+" of "+allMonths.length+").";
+    if(calMonths.length>12){
+      calNote="Showing the latest 12 months with income ("+(calMonths.length-12)+" earlier month"+(calMonths.length-12===1?"":"s")+" not shown).";
+      calMonths=calMonths.slice(-12);
+    }
+  }
   return {
     range:r,list:list,totals:t,start:start,end:end,span:span,mode:mode,buckets:buckets,
     avgIncome:buckets.length?t.inc/buckets.length:0,
     avgDaily:span?t.inc/span:0,
     margin:t.inc?t.net/t.inc*100:0,
     cats:cats,expenses:expenses,peak:peak,partners:partners,partnerTotalShare:partnerTotalShare,
+    dailyIncome:dailyIncome,calendarMonths:calMonths,calendarBest:calBest,calendarNote:calNote,
     periodText:(r&&r.label?r.label:"Selected period")+" · "+fmtDate(reportDs(start))+" – "+fmtDate(reportDs(end)),
     dateText:fmtDate(reportDs(start))+" - "+fmtDate(reportDs(end)),
     generated:fmtDate(todayStr())
@@ -1126,6 +1204,35 @@ function reportDonutSvg(d){
     '<text x="80" y="77" text-anchor="middle" font-size="19" font-weight="800" fill="#17211b">'+inr(d.totals.exp+d.totals.fee)+'</text>'+
     '<text x="80" y="96" text-anchor="middle" font-size="11" fill="#68766b">Expense + Fee</text></svg><div>'+legend+'</div></div>';
 }
+function reportCalendarHtml(d){
+  var months=d.calendarMonths||[],best=d.calendarBest||{date:"",amount:0};
+  var startDs=reportDs(d.start),endDs=reportDs(d.end);
+  var body=months.map(function(mo){
+    var firstDow=new Date(mo.y,mo.m-1,1).getDay(),days=new Date(mo.y,mo.m,0).getDate();
+    var cells=["S","M","T","W","T","F","S"].map(function(x){return '<div class="dow">'+x+'</div>';}).join("");
+    for(var i=0;i<firstDow;i++)cells+='<div class="cell out"></div>';
+    for(var day=1;day<=days;day++){
+      var ds=mo.y+"-"+String(mo.m).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+      var amt=(d.dailyIncome&&d.dailyIncome[ds])||0;
+      var inPeriod=ds>=startDs&&ds<=endDs;
+      var ratio=best.amount?Math.sqrt(amt/best.amount):0;
+      var style="",cls="cell"+(inPeriod?"":" out")+(ds===best.date&&amt>0?" best":"");
+      if(amt>0){
+        style=' style="background:rgba(21,147,107,'+(0.14+ratio*0.86).toFixed(2)+');color:'+(ratio>0.55?"#fff":"#14532d")+'"';
+      }
+      cells+='<div class="'+cls+'"'+style+' title="'+esc(fmtDate(ds))+(amt?" · "+inr(amt):"")+'"><span class="d">'+day+'</span>'+
+        (ds===best.date&&amt>0?'<span class="tag">BEST</span>':"")+
+        '<span class="a">'+(amt?compactInr(amt):"")+'</span></div>';
+    }
+    return '<div class="rp-cal-month"><div class="rp-cal-mhead"><b>'+esc(mo.label)+'</b><span>Total '+inr(mo.total)+'</span></div>'+
+      '<div class="rp-cal">'+cells+'</div></div>';
+  }).join("");
+  var legend='<div class="rp-cal-legend"><span>Less<span class="rp-cal-scale">'+
+    [0.14,0.38,0.62,0.86,1].map(function(a){return '<i style="background:rgba(21,147,107,'+a+')"></i>';}).join("")+
+    '</span>More income</span>'+(best.amount?'<span>Best day: <b>'+esc(fmtDate(best.date))+' · '+inr(best.amount)+'</b> (gold border)</span>':'<span>No income recorded in this period.</span>')+
+    (d.calendarNote?'<span>'+esc(d.calendarNote)+'</span>':"")+'</div>';
+  return '<section class="rp-card"><h3>Daily Income Calendar</h3><div class="sub">Income collected each day · '+esc(d.periodText)+'</div>'+body+legend+'</section>';
+}
 function reportPreviewHtml(d){
   var t=d.totals,logo=reportLogoSrc();
   var rows=d.expenses.map(function(e){
@@ -1162,6 +1269,7 @@ function reportPreviewHtml(d){
         '<section class="rp-card"><h3>Cash vs Bank</h3><div class="sub">Inflow vs outflow · '+esc(d.range.label)+'</div>'+reportCashBankSvg(d)+'</section>'+
         '<section class="rp-card"><h3>Expense by Category</h3><div class="sub">Expenses + working fee '+inr(t.exp+t.fee)+' · '+esc(d.range.label)+'</div>'+reportDonutSvg(d)+'</section>'+
       '</div>'+
+      reportCalendarHtml(d)+
       partnerSection+
       '<section class="rp-card"><h3>Expense Description</h3><div class="sub">All '+d.expenses.length+' expense entr'+(d.expenses.length===1?"y":"ies")+' in this period'+((!t.feeManual&&t.fee>0)?' (incl. calculated working fee)':'')+'</div>'+
         (d.expenses.length?'<div class="rp-tablewrap"><table class="rp-table"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Cash (₹)</th><th class="num">Bank (₹)</th></tr></thead><tbody>'+rows+'</tbody>'+
@@ -1423,7 +1531,79 @@ function corporatePdfBlob(d,logoBase64){
     });
     if(d.cats.length>8)text("+"+(d.cats.length-8)+" more categories in table",dx+142,ly,7.5,"#68766b",false,"left",110);
   }
-  text(((d.partners&&d.partners.length)?"Partner profit sharing and expense":"Expense")+" description continues on the next page.",M,by-22,9,"#68766b",true);
+  text("Daily income calendar"+((d.partners&&d.partners.length)?", partner profit sharing":"")+" and expense description continue on the next pages.",M,by-22,9,"#68766b",true,"left",CW);
+  /* Daily income calendar page(s): vector grid, up to 2 months per page. */
+  (function(){
+    var months=d.calendarMonths||[],best=d.calendarBest||{date:"",amount:0};
+    var startDs=reportDs(d.start),endDs=reportDs(d.end);
+    function shade(ratio){
+      /* interpolate #eef6f1 -> #15936b */
+      var a=[238,246,241],b=[21,147,107];
+      return "#"+a.map(function(v,i){return Math.round(v+(b[i]-v)*ratio).toString(16).padStart(2,"0");}).join("");
+    }
+    function calAmt(v){
+      v=Math.round(v||0);
+      if(v>=100000)return (Math.round(v/1000)/100)+"L";
+      if(v>=1000)return (Math.round(v/100)/10)+"k";
+      return ""+v;
+    }
+    for(var mi=0;mi<months.length;mi+=2){
+      var pageMonths=months.slice(mi,mi+2);
+      newPage();
+      rect(0,PH-72,PW,72,"#0a100d");rect(0,PH-75,PW,3,"#d9a94a");
+      if(logoBase64||typeof document!=="undefined")ops.push("q 42 0 0 42 "+M+" "+(PH-58)+" cm /Logo Do Q");
+      text("Daily Income Calendar",92,PH-34,20,"#ffffff",true,"left",340);
+      text(d.periodText+" | Income collected each day (amounts in Rs.)",92,PH-53,9,"#d7e5da",false,"left",430);
+      var y=PH-104;
+      if(best.amount)text("Best day: "+fmtDate(best.date)+" - "+pdfMoney(best.amount)+" (gold border)",M,y,10,"#17211b",true,"left",CW);
+      else text("No income recorded in this period.",M,y,10,"#68766b",true,"left",CW);
+      if(d.calendarNote)text(d.calendarNote,PW-M,y,8.5,"#68766b",false,"right",CW/2);
+      y-=16;
+      var cellH=pageMonths.length===1?62:46,cellW=CW/7;
+      pageMonths.forEach(function(mo){
+        text(mo.label,M,y,13,"#17211b",true,"left",300);
+        text("Total "+pdfMoney(mo.total),PW-M,y,10,"#46554a",true,"right",200);
+        y-=8;
+        ["S","M","T","W","T","F","S"].forEach(function(dow,di){
+          text(dow,M+cellW*di+cellW/2,y-9,8,"#68766b",true,"center",cellW);
+        });
+        y-=16;
+        var firstDow=new Date(mo.y,mo.m-1,1).getDay(),days=new Date(mo.y,mo.m,0).getDate();
+        var rows=Math.ceil((firstDow+days)/7);
+        for(var idx=0;idx<rows*7;idx++){
+          var colI=idx%7,rowI=Math.floor(idx/7);
+          var cx=M+colI*cellW,cyTop=y-rowI*cellH;
+          var day=idx-firstDow+1;
+          if(day<1||day>days){rect(cx+1.5,cyTop-cellH+1.5,cellW-3,cellH-3,"#f0f2f0");continue;}
+          var ds=mo.y+"-"+String(mo.m).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+          var amt=(d.dailyIncome&&d.dailyIncome[ds])||0;
+          var inPeriod=ds>=startDs&&ds<=endDs;
+          var ratio=best.amount?Math.sqrt(amt/best.amount):0;
+          var fill=!inPeriod?"#ecefec":(amt>0?shade(0.14+ratio*0.86):"#f7f8f5");
+          var isBest=ds===best.date&&amt>0;
+          rect(cx+1.5,cyTop-cellH+1.5,cellW-3,cellH-3,fill,isBest?"#d9a94a":"#dfe5df",isBest?2.2:0.6);
+          var fg=amt>0&&ratio>0.55?"#ffffff":(inPeriod?"#46554a":"#9aa79d");
+          text(""+day,cx+8,cyTop-14,9,fg,true,"left",cellW-14);
+          if(isBest)text("BEST",cx+cellW-8,cyTop-14,6.5,"#b9822e",true,"right",40);
+          if(amt>0)text(calAmt(amt),cx+cellW/2,cyTop-cellH+10,cellH>52?11:9.5,fg,true,"center",cellW-8);
+        }
+        y-=rows*cellH+22;
+      });
+      /* Legend + summary directly under the grid */
+      var ly2=Math.max(92,y+4),lx=M;
+      text("Less",lx,ly2,8.5,"#46554a",true);lx+=30;
+      [0.14,0.38,0.62,0.86,1].forEach(function(a){rect(lx,ly2-3,18,10,shade(a),"#dfe5df",0.5);lx+=21;});
+      text("More income",lx+2,ly2,8.5,"#46554a",true);
+      text("Blank = no income that day",PW-M,ly2,8.5,"#68766b",false,"right",220);
+      if(mi===0){
+        var activeDays=Object.keys(d.dailyIncome||{}).filter(function(ds){return d.dailyIncome[ds]>0;}).length;
+        var sy=ly2-44;
+        rect(M,sy,CW,30,"#f7f3e3","#e3d5a8",0.7);
+        text("Income days: "+activeDays+" of "+d.span+"   |   Avg per income day: "+pdfMoney(activeDays?t.inc/activeDays:0)+
+          "   |   Total income: "+pdfMoney(t.inc),PW/2,sy+11,9.5,"#17211b",true,"center",CW-16);
+      }
+    }
+  })();
   /* Partner profit sharing page */
   if(d.partners&&d.partners.length){
     newPage();
@@ -1787,6 +1967,16 @@ $("calNext").onclick=function(){calCursor.m++;if(calCursor.m>12){calCursor.m=1;c
 $("fab").onclick=function(){openEntry("income");};
 $("addIncomeBtn").onclick=function(){openEntry("income");};
 $("addExpenseBtn").onclick=function(){openEntry("expense");};
+$("fCat").addEventListener("change",function(){
+  if(this.value===ADD_CAT_VALUE){
+    $("newCatName").placeholder=formType==="expense"?"New expense category, e.g. Advance salary":"New income category";
+    $("newCatRow").style.display="flex";
+    setTimeout(function(){$("newCatName").focus();},50);
+  }else{prevCat=this.value;hideNewCatRow();}
+});
+$("newCatAdd").onclick=confirmNewCat;
+$("newCatCancel").onclick=cancelNewCat;
+$("newCatName").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();confirmNewCat();}});
 $("togInc").onclick=function(){setFormType("income");};
 $("togExp").onclick=function(){setFormType("expense");};
 $("entryClose").onclick=closeEntry;$("entryCancel").onclick=closeEntry;
@@ -1829,8 +2019,8 @@ $("reportShareBtn").onclick=function(){shareReportPdf(false);};
 $("reportWhatsBtn").onclick=function(){shareReportPdf(true);};
 $("reportCsvBtn").onclick=function(){var r=(reportPreviewData&&reportPreviewData.range)||reportRange();download(reportFileName(r,"csv"),new Blob(["\ufeff"+csvText(r)],{type:"text/csv"}));toast("CSV downloaded ✓");};
 function addCat(type,inputId){
-  var v=$(inputId).value.trim();if(!v)return;
-  if(state.cats[type].indexOf(v)>-1){toast("Category already exists");return;}
+  var v=$(inputId).value.trim().replace(/\s+/g," ");if(!v)return;
+  if(state.cats[type].filter(function(c){return c.toLowerCase()===v.toLowerCase();}).length){toast("Category already exists");return;}
   state.cats[type].push(v);$(inputId).value="";save();renderAll();toast("Category added ✓");
 }
 $("addIncCat").onclick=function(){addCat("income","newIncCat");};
