@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050807">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -342,7 +345,7 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
 .accent-choice.on .accent-dot{box-shadow:0 0 0 3px var(--th2),0 8px 22px rgba(0,0,0,.45)}
 
 /* ===== Bismillah opening splash (after PIN unlock / fresh open) ===== */
-.bsplash{position:fixed;inset:0;z-index:110;display:none;overflow:hidden;background:radial-gradient(110% 55% at 50% 0%,var(--th-bgglow),#050807 62%);color:#fff;text-align:center;cursor:pointer;-webkit-user-select:none;user-select:none}
+.bsplash{position:fixed;inset:0;z-index:9999;display:none;overflow:hidden;background:radial-gradient(110% 55% at 50% 0%,var(--th-bgglow),#050807 62%);color:#fff;text-align:center;cursor:pointer;-webkit-user-select:none;user-select:none}
 .bsplash.on{display:block}
 .bsplash.out{opacity:0;transform:scale(1.045);transition:opacity .45s ease,transform .45s ease;pointer-events:none}
 .bsplash-bg{position:absolute;left:0;right:0;bottom:0;height:46%;background:var(--turf2) center 62%/cover;opacity:.55;will-change:transform,opacity}
@@ -2058,19 +2061,20 @@ function renderPinDots(){$("pinDots").textContent="●".repeat(pinEntry.length)+
    open when no PIN is set. Reuses Abdul's own embedded black CA logo
    (copied from the lock screen image) and his sunset covered-turf photo
    (copied from the dashboard hero background) — no generated artwork. */
-var bSplashTimer=null,bSplashExitTimer=null;
+var bSplashTimer=null,bSplashExitTimer=null,bSplashShownAt=0,bSplashGraceUntil=0;
 function bSplashReduced(){return !!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);}
+function bSplashClearInline(el){el.style.display="";el.style.visibility="";el.style.opacity="";el.style.pointerEvents="";}
 function hideBismillahSplash(instant){
   var el=$("bSplash");if(!el)return;
   clearTimeout(bSplashTimer);bSplashTimer=null;
-  if(instant){clearTimeout(bSplashExitTimer);bSplashExitTimer=null;el.classList.remove("on","out");return;}
+  if(instant){clearTimeout(bSplashExitTimer);bSplashExitTimer=null;bSplashGraceUntil=0;el.classList.remove("on","out");bSplashClearInline(el);return;}
   if(!el.classList.contains("on")||el.classList.contains("out"))return;
-  el.classList.add("out");
+  el.classList.add("out");el.style.pointerEvents="none";
   clearTimeout(bSplashExitTimer);
-  bSplashExitTimer=setTimeout(function(){el.classList.remove("on","out");bSplashExitTimer=null;},bSplashReduced()?220:480);
+  bSplashExitTimer=setTimeout(function(){el.classList.remove("on","out");bSplashClearInline(el);bSplashExitTimer=null;},bSplashReduced()?220:480);
 }
 function showBismillahSplash(){
-  var el=$("bSplash");if(!el||el.classList.contains("on"))return;
+  var el=$("bSplash");if(!el)return;
   try{
     var lockLogo=document.querySelector("#lock .logo"),splashLogo=$("bSplashLogo");
     if(lockLogo&&splashLogo&&!splashLogo.getAttribute("src"))splashLogo.src=lockLogo.src;
@@ -2080,13 +2084,39 @@ function showBismillahSplash(){
       if(heroBg&&heroBg!=="none")bg.style.backgroundImage=heroBg;
     }
   }catch(e){}
+  clearTimeout(bSplashTimer);bSplashTimer=null;
   clearTimeout(bSplashExitTimer);bSplashExitTimer=null;
-  el.classList.remove("out");el.classList.add("on");
-  clearTimeout(bSplashTimer);
+  /* Restart cleanly every unlock: reset, force reflow, then show with
+     inline styles so nothing (stale class, CSS order, z-index) can
+     keep it hidden. Splash is shown BEFORE the lock is removed. */
+  el.classList.remove("on","out");bSplashClearInline(el);
+  void el.offsetWidth;
+  el.style.display="block";el.style.visibility="visible";el.style.opacity="1";
+  el.style.zIndex="9999";el.style.pointerEvents="auto";
+  el.classList.add("on");
+  bSplashShownAt=Date.now();
+  bSplashGraceUntil=bSplashShownAt+(bSplashReduced()?1100:2700);
   bSplashTimer=setTimeout(function(){hideBismillahSplash(false);},bSplashReduced()?800:2100);
 }
-$("bSplash").addEventListener("click",function(){hideBismillahSplash(false);});
-function lockApp(){if(!state.settings.pinHash)return;hideBismillahSplash(true);pinEntry="";renderPinDots();$("lock").classList.add("on");}
+function unlockApp(){
+  /* Single unlock path: splash first (above lock), then reveal. */
+  showBismillahSplash();
+  $("lock").classList.remove("on");pinEntry="";renderPinDots();
+}
+$("bSplash").addEventListener("click",function(){
+  /* Ignore the PIN tap / stray tap landing on the splash at unlock. */
+  if(Date.now()-bSplashShownAt<700)return;
+  hideBismillahSplash(false);
+});
+function lockApp(){
+  if(!state.settings.pinHash)return;
+  pinEntry="";renderPinDots();$("lock").classList.add("on");
+  /* Re-lock always engages under the splash; only kill a splash that
+     is not freshly playing, so visibility/pagehide handlers firing
+     around unlock cannot cancel the animation. When the splash ends
+     it reveals the lock, never the dashboard. */
+  if(Date.now()>=bSplashGraceUntil)hideBismillahSplash(true);
+}
 var pinHiddenAt=0;
 document.addEventListener("visibilitychange",function(){
   if(document.visibilityState==="hidden"){pinHiddenAt=Date.now();}
@@ -2107,7 +2137,7 @@ function buildPad(){
     renderPinDots();
     if(pinEntry.length===4){
       hashPin(pinEntry).then(function(h){
-        if(h===state.settings.pinHash){$("lock").classList.remove("on");pinEntry="";renderPinDots();showBismillahSplash();}
+        if(h===state.settings.pinHash){unlockApp();}
         else{pinEntry="";renderPinDots();toast("Wrong PIN");}
       });
     }
