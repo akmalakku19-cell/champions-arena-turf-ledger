@@ -297,6 +297,49 @@ label.fl{color:#c6d4ca}
 .rp-foot{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;padding:13px 18px;border-top:1px solid #e2e7e1;color:#68766b;font-size:12px;font-weight:700;background:#fff}
 .rp-foot .tag{color:#17211b}.rp-foot .tag span{color:#b9822e}
 @media(max-width:560px){.report-bar{gap:6px}.report-bar .btn{padding:9px 9px;font-size:13px}.report-bar .rtitle{font-size:14px}.rp-head{grid-template-columns:58px 1fr;padding:17px}.rp-head img{width:58px;height:58px}.rp-title{font-size:34px}.rp-body{padding:11px}}
+
+/* ===== Theme accent: Green / Light Blue only ===== */
+html{--th:#10b981;--th2:#34d399;--th-bright:#2ee6a8;--th-deep:#0a7a55;--th-dark:#0a5c3d;--th-soft:rgba(16,185,129,.16);--th-line:rgba(52,211,153,.38);--th-glow:rgba(16,185,129,.42);--th-bgglow:#0d2b1e;--th-soft-text:#a7f3d0}
+html[data-theme="lightblue"]{--th:#0ea5e9;--th2:#38bdf8;--th-bright:#7dd3fc;--th-deep:#0284c7;--th-dark:#075985;--th-soft:rgba(14,165,233,.18);--th-line:rgba(56,189,248,.45);--th-glow:rgba(14,165,233,.5);--th-bgglow:#082f49;--th-soft-text:#bae6fd;--line:rgba(56,189,248,.22);--em:#0ea5e9;--em2:#38bdf8;--muted:#9db4c6}
+body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807 55%) fixed,#050807}
+.kicker{color:var(--th-soft-text)}
+.period{border-color:var(--th-line)}
+.glass{background:linear-gradient(145deg,var(--th-soft),rgba(8,14,18,.72));border-color:var(--th-line)}
+.glass.wide{background:linear-gradient(120deg,var(--th-dark),var(--th) 55%,var(--th-deep));border-color:var(--th2);box-shadow:0 18px 44px var(--th-glow),inset 0 1px 0 rgba(255,255,255,.22)}
+.mint{color:var(--th-soft-text)}
+.avg b,.cal-foot b{color:var(--th2)}
+.card{border-top-color:var(--th)}
+.bar{background:linear-gradient(180deg,var(--th2),var(--th-deep));box-shadow:0 0 14px var(--th-glow)}
+.bar.exp{background:linear-gradient(180deg,#f0766f,#b3402e);box-shadow:0 0 12px rgba(224,82,77,.3)}
+.fill.g{background:linear-gradient(90deg,var(--th-deep),var(--th2))}
+.day small{color:var(--th2)}
+.day.has{background:var(--th-soft)}
+.gbar-above{color:var(--th-bright)}
+.gbar-wrap.exp .gbar-above{color:#ffb0a3}
+.chart-legend .sw-inc{background:var(--th-bright)}
+.btn{background:linear-gradient(135deg,var(--th),var(--th-deep));box-shadow:0 10px 24px var(--th-glow)}
+.btn.redb{background:linear-gradient(135deg,#c2453d,#9c322b);box-shadow:0 10px 24px rgba(224,82,77,.22)}
+.btn.ghost{background:rgba(255,255,255,.07);box-shadow:none}
+.btn.dark{background:linear-gradient(135deg,var(--th-deep),var(--th-dark))}
+.entry .ic{background:var(--th-soft)}
+.entry.exp .ic{background:rgba(224,82,77,.16)}
+.fab{background:linear-gradient(135deg,var(--th),var(--th-deep));box-shadow:0 14px 34px var(--th-glow)}
+.bottomnav{border-top-color:var(--th-line)}
+.bottomnav button.on{background:var(--th-soft);color:var(--th2);box-shadow:inset 0 0 0 1px var(--th-line)}
+.sheet{border-top-color:var(--th)}
+.toggle button.on-inc{background:linear-gradient(135deg,var(--th),var(--th-deep))}
+.toggle button.on-exp{background:linear-gradient(135deg,#c2453d,#9c322b)}
+.avatar{background:linear-gradient(135deg,var(--th),var(--th-dark))}
+.chip{background:var(--th-soft);border-color:var(--th-line)}
+.toast{background:var(--th-bgglow);border-color:var(--th-line)}
+.lock{background:radial-gradient(100% 70% at 50% 0%,var(--th-bgglow),#050807 65%)}
+.pad button{border-color:var(--th-line)}
+.pad button:active{background:var(--th-soft)}
+.report-scroll{background:radial-gradient(100% 50% at 50% 0%,var(--th-bgglow) 0%,#050807 58%)}
+.accent-choice{display:flex;flex-direction:column;align-items:center;gap:8px;background:transparent;border:0;color:var(--muted);font-weight:700;padding:8px 14px;border-radius:16px;min-width:96px}
+.accent-choice .accent-dot{display:block;width:52px;height:52px;border:3px solid rgba(255,255,255,.3);box-shadow:0 8px 22px rgba(0,0,0,.45)}
+.accent-choice.on{color:var(--ink);background:var(--th-soft);box-shadow:inset 0 0 0 1px var(--th-line)}
+.accent-choice.on .accent-dot{box-shadow:0 0 0 3px var(--th2),0 8px 22px rgba(0,0,0,.45)}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -392,7 +435,7 @@ label.fl{color:#c6d4ca}
     <div class="stat"><div class="l">Selected period net</div><div class="v" id="anMonthNet">₹0</div><div class="muted" id="anMonthLab"></div></div>
     <div class="stat"><div class="l">Expense ratio</div><div class="v red" id="anRatio">0%</div><div class="muted">of income spent (excl. fee)</div></div>
   </div>
-  <div class="card"><h2>Monthly income vs expense</h2><p class="hint" style="margin:2px 0 0">Last 6 months trend</p><div class="chart-legend"><span><span class="sw" style="background:#2ee6a8"></span>Income</span><span><span class="sw" style="background:#ff7a66"></span>Expense</span></div><div id="monthlyChart"></div></div>
+  <div class="card"><h2>Monthly income vs expense</h2><p class="hint" style="margin:2px 0 0">Last 6 months trend</p><div class="chart-legend"><span><span class="sw sw-inc"></span>Income</span><span><span class="sw" style="background:#ff7a66"></span>Expense</span></div><div id="monthlyChart"></div></div>
   <div class="card red-top"><h2>Expense category breakdown</h2><div id="anExpCat"></div></div>
   <div class="card"><h2>Income category breakdown</h2><div id="anIncCat"></div></div>
   <div class="card blue-top"><h2>Cash vs bank split</h2><div id="anCashBank"></div></div>
@@ -572,7 +615,7 @@ var KEY="championsArenaTurfLedger.v1";
 var DEFAULTS={entries:[],partners:[],bills:[],
  cats:{income:["Turf Booking","Rent Income","Other Income"],
        expense:["Commission","Maintenance","Electricity","Staff / Salary","Water","Equipment","Other"]},
- settings:{pinHash:"",accent:"#1d6b4a",lastBackup:""}};
+ settings:{pinHash:"",accent:"green",lastBackup:""}};
 var state=load();
 function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.entries)return Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),s);}catch(e){}return JSON.parse(JSON.stringify(DEFAULTS));}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(KEY+".updatedAt",String(Date.now()));}catch(e){toast("Storage full — export a backup");} if(window.__driveScheduleSync)window.__driveScheduleSync();}
@@ -679,6 +722,7 @@ function groupedBarChart(el,groups){
   }).join("")+'</div>';
 }
 function iveLineChart(el,list,r){
+  var incC=themeIncomeColor();
   var t=totals(list);
   if(!list.length||(!t.inc&&!t.exp)){el.innerHTML='<div class="empty">'+(el.dataset.empty||"No activity logged yet")+'</div>';return;}
   function pd(ds){var q=ds.split("-");return new Date(+q[0],+q[1]-1,+q[2]);}
@@ -750,25 +794,25 @@ function iveLineChart(el,list,r){
   var peakLab="";
   if(peak.inc>0){
     var bw=92,bx=Math.max(L,Math.min(W-R-bw,px-bw/2)),by=Math.max(2,py-42);
-    peakLab='<g><rect x="'+bx.toFixed(1)+'" y="'+by.toFixed(1)+'" width="'+bw+'" height="34" rx="8" fill="rgba(6,40,28,.92)" stroke="rgba(46,230,168,.55)"/>'+
+    peakLab='<g><rect x="'+bx.toFixed(1)+'" y="'+by.toFixed(1)+'" width="'+bw+'" height="34" rx="8" fill="rgba(6,20,28,.92)" stroke="'+incC+'"/>'+
       '<text x="'+(bx+bw/2).toFixed(1)+'" y="'+(by+15).toFixed(1)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">'+inr(peak.inc)+'</text>'+
-      '<text x="'+(bx+bw/2).toFixed(1)+'" y="'+(by+28).toFixed(1)+'" text-anchor="middle" font-size="9" fill="#2ee6a8">'+esc(peak.label)+' · Peak</text></g>'+
-      '<circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="7" fill="rgba(46,230,168,.25)"/><circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="3.5" fill="#eafff5" stroke="#2ee6a8" stroke-width="2"/>';
+      '<text x="'+(bx+bw/2).toFixed(1)+'" y="'+(by+28).toFixed(1)+'" text-anchor="middle" font-size="9" fill="'+incC+'">'+esc(peak.label)+' · Peak</text></g>'+
+      '<circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="7" fill="'+incC+'" fill-opacity=".25"/><circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="3.5" fill="#eafff5" stroke="'+incC+'" stroke-width="2"/>';
   }
-  var dots=buckets.length===1?('<circle cx="'+ip[0][0]+'" cy="'+ip[0][1]+'" r="4" fill="#2ee6a8"/><circle cx="'+ep[0][0]+'" cy="'+ep[0][1]+'" r="4" fill="#ff7a66"/>'):"";
+  var dots=buckets.length===1?('<circle cx="'+ip[0][0]+'" cy="'+ip[0][1]+'" r="4" fill="'+incC+'"/><circle cx="'+ep[0][0]+'" cy="'+ep[0][1]+'" r="4" fill="#ff7a66"/>'):"";
   var legend='<div style="display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:flex-end;font-size:12px;color:#c8d8cc;margin:-4px 0 2px">'+
-    '<span><span style="color:#2ee6a8">●</span> Income</span>'+
+    '<span><span style="color:'+incC+'">●</span> Income</span>'+
     '<span><span style="color:#ff7a66">●</span> Expense</span>'+
     '<span><span style="color:#d9a94a">- -</span> Average</span></div>';
   el.innerHTML=legend+'<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Income versus expense line chart. Total income '+inr(t.inc)+', total expense '+inr(t.exp)+'." style="display:block;max-width:100%">'+
-    '<defs><linearGradient id="iveIncFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2ee6a8" stop-opacity=".32"/><stop offset="1" stop-color="#2ee6a8" stop-opacity="0"/></linearGradient>'+
+    '<defs><linearGradient id="iveIncFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+incC+'" stop-opacity=".32"/><stop offset="1" stop-color="'+incC+'" stop-opacity="0"/></linearGradient>'+
     '<linearGradient id="iveExpFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a66" stop-opacity=".20"/><stop offset="1" stop-color="#ff7a66" stop-opacity="0"/></linearGradient></defs>'+
     grid+
     (eFill?'<path d="'+eFill+'" fill="url(#iveExpFill)"/>':"")+
     (iFill?'<path d="'+iFill+'" fill="url(#iveIncFill)"/>':"")+
     '<line x1="'+L+'" y1="'+Y(avg).toFixed(1)+'" x2="'+(W-R)+'" y2="'+Y(avg).toFixed(1)+'" stroke="#d9a94a" stroke-width="1.5" stroke-dasharray="5 4" opacity=".9"/>'+
     (buckets.length>1?'<path d="'+ePath+'" fill="none" stroke="#ff7a66" stroke-width="2.5" stroke-linecap="round"/>':"")+
-    (buckets.length>1?'<path d="'+iPath+'" fill="none" stroke="#2ee6a8" stroke-width="2.5" stroke-linecap="round"/>':"")+
+    (buckets.length>1?'<path d="'+iPath+'" fill="none" stroke="'+incC+'" stroke-width="2.5" stroke-linecap="round"/>':"")+
     dots+peakLab+xLabs+'</svg>';
 }
 function rowBars(el,map,cls,emptyMsg){
@@ -1840,7 +1884,7 @@ function renderShare(t,r){
     toast("Edit the details and tap Add");};});
   $("summaryPreview").textContent=summaryText(r||selectedRange());
 }
-var ACCENTS=[["#1d6b4a","Turf green"],["#0f766e","Teal"],["#b45309","Amber"],["#1e40af","Navy"],["#7c2d12","Maroon"]];
+var ACCENTS=[["green","Green","linear-gradient(135deg,#34d399,#0a7a55)"],["lightblue","Light Blue","linear-gradient(135deg,#7dd3fc,#0284c7)"]];
 function renderSettings(){
   function chips(el,cats,type){
     el.innerHTML=cats.map(function(c){
@@ -1874,15 +1918,26 @@ function renderSettings(){
   $("pinStatus").textContent=state.settings.pinHash?"PIN lock is ON. The app asks for your PIN when opened.":"No PIN set. Set one to lock the app on this device.";
   $("removePinBtn").style.display=state.settings.pinHash?"":"none";
   $("lastBackup").textContent=state.settings.lastBackup?("Last backup exported: "+state.settings.lastBackup):"No backup exported yet — export one and keep it safe.";
+  normalizeAccent();
   $("accentRow").innerHTML=ACCENTS.map(function(a){
-    return '<button class="accent-dot'+(state.settings.accent===a[0]?" on":"")+'" data-accent="'+a[0]+'" style="background:'+a[0]+'" aria-label="'+a[1]+'"></button>';
+    var on=state.settings.accent===a[0];
+    return '<button class="accent-choice'+(on?" on":"")+'" data-accent="'+a[0]+'" aria-label="'+a[1]+' theme" aria-pressed="'+on+'"><span class="accent-dot" style="background:'+a[2]+'"></span><span>'+a[1]+'</span></button>';
   }).join("");
   Array.prototype.forEach.call(document.querySelectorAll("[data-accent]"),function(b){b.onclick=function(){
-    state.settings.accent=b.dataset.accent;applyAccent();save();renderSettings();};});
+    state.settings.accent=b.dataset.accent;applyAccent();save();renderAll();
+    toast(b.dataset.accent==="lightblue"?"Light Blue theme ✓":"Green theme ✓");};});
 }
+function normalizeAccent(){
+  if(!state.settings)state.settings={pinHash:"",accent:"green",lastBackup:""};
+  if(state.settings.accent!=="lightblue")state.settings.accent="green";
+  return state.settings.accent;
+}
+function themeIncomeColor(){return normalizeAccent()==="lightblue"?"#38bdf8":"#2ee6a8";}
 function applyAccent(){
-  document.documentElement.style.setProperty("--accent",state.settings.accent||"#1d6b4a");
-  document.documentElement.style.setProperty("--accent2",state.settings.accent||"#1d6b4a");
+  var blue=normalizeAccent()==="lightblue";
+  document.documentElement.setAttribute("data-theme",blue?"lightblue":"green");
+  document.documentElement.style.setProperty("--accent",blue?"#0284c7":"#1d6b4a");
+  document.documentElement.style.setProperty("--accent2",blue?"#38bdf8":"#2e8b62");
 }
 
 /* ---------- backup / export ---------- */
