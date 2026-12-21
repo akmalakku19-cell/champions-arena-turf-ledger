@@ -559,6 +559,7 @@ function inr(n){n=Math.round(Number(n)||0);return (n<0?"−₹":"₹")+Math.abs(
 function todayStr(){return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});}
 function fmtDate(ds){var p=ds.split("-");var d=new Date(+p[0],+p[1]-1,+p[2]);return d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+window.__pinSuppressUntil=0;window.__pinFlowGrace=function(){window.__pinSuppressUntil=Date.now()+600000;};
 var toastT;function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove("on");},2600);}
 
 /* ---------- period ---------- */
@@ -1155,6 +1156,7 @@ function downloadReportPdf(){
   },30);
 }
 function shareReportPdf(forWhatsApp){
+  window.__pinFlowGrace();
   var x;
   setReportBusy(true);
   try{x=reportPdfFile();}catch(err){setReportBusy(false);toast("Could not create PDF — please try again");return;}
@@ -1666,6 +1668,17 @@ function hashPin(pin){
 }
 var pinEntry="";
 function renderPinDots(){$("pinDots").textContent="●".repeat(pinEntry.length)+"○".repeat(4-pinEntry.length);}
+function lockApp(){if(!state.settings.pinHash)return;pinEntry="";renderPinDots();$("lock").classList.add("on");}
+var pinHiddenAt=0;
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="hidden"){pinHiddenAt=Date.now();}
+  else if(pinHiddenAt){
+    var away=Date.now()-pinHiddenAt;pinHiddenAt=0;
+    if(away>3000&&Date.now()>window.__pinSuppressUntil)lockApp();
+  }
+});
+window.addEventListener("pageshow",function(e){if(e.persisted)lockApp();});
+window.addEventListener("pagehide",function(){lockApp();});
 function buildPad(){
   var keys=["1","2","3","4","5","6","7","8","9","","0","⌫"];
   $("pinPad").innerHTML=keys.map(function(k){return k?'<button data-pin="'+k+'">'+k+"</button>":"<span></span>";}).join("");
@@ -1740,7 +1753,7 @@ $("addPartnerBtn").onclick=function(){
 
 /* settings */
 $("exportBtn").onclick=exportBackup;
-$("importBtn").onclick=function(){$("importFile").click();};
+$("importBtn").onclick=function(){window.__pinFlowGrace();$("importFile").click();};
 $("importFile").addEventListener("change",function(){if(this.files[0])importBackup(this.files[0]);this.value="";});
 $("csvBtn").onclick=function(){var r=reportRange();download(reportFileName(r,"csv"),new Blob(["\ufeff"+csvText(r)],{type:"text/csv"}));toast("CSV downloaded ✓");};
 $("reportBtn").onclick=function(){openReportPreview(reportRange());};
@@ -1842,6 +1855,7 @@ async function driveConnectFlow(){
   }catch(e){driveStatus("Could not check Drive — "+e.message);}
 }
 function driveConnect(){
+  window.__pinFlowGrace();
   if(!GOOGLE_CLIENT_ID){toast("Google sign-in setup is not finished yet");driveStatus("Setup pending: the Google sign-in ID still needs to be added (one-time setup).");return;}
   if(!window.google||!google.accounts){toast("Google sign-in is still loading — try again in a moment");return;}
   var client=google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID,
@@ -1854,6 +1868,7 @@ $("driveConnectBtn").onclick=driveConnect;
 $("driveSyncBtn").onclick=function(){if(!driveToken){driveConnect();}else driveUpload();};
 $("driveDisconnectBtn").onclick=function(){driveToken="";sessionStorage.removeItem("driveToken");driveStatus("Disconnected. Your Drive copy stays in your Google account.");toast("Drive disconnected");};
 $("gmailBackupBtn").onclick=async function(){
+  window.__pinFlowGrace();
   var file=new File([JSON.stringify(state,null,2)],"champions-arena-backup-"+todayStr()+".json",{type:"application/json"});
   try{
     if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Champions Arena backup",text:"Turf Ledger backup "+todayStr()});return;}
@@ -1866,7 +1881,7 @@ else if(!GOOGLE_CLIENT_ID)driveStatus("Ready to connect once the one-time Google
 /* init */
 $("billDue").value=todayStr();
 applyAccent();buildPad();renderAll();
-if(state.settings.pinHash){$("lock").classList.add("on");renderPinDots();}
+lockApp();
 </script>
 </body>
 </html>
