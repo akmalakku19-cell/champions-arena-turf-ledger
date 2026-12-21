@@ -58,7 +58,7 @@ main{padding:18px 16px 8px}
 .bar.exp{background:var(--red)}.bar.cashb{background:var(--gold)}.bar.bankb{background:var(--blue)}
 .bar-lab{font-size:11px;color:var(--muted);white-space:nowrap}
 .bar-val{font-size:11px;font-weight:700}
-.group-bars{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:8px}.group-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;min-width:0}.group-pair{display:flex;align-items:flex-end;gap:3px;height:118px;width:100%;justify-content:center}.group-pair .bar{width:min(18px,42%)}.chart-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:4px 0 2px}.chart-legend .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.group-bars{display:flex;align-items:flex-end;gap:6px;height:178px;padding-top:8px}.group-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;min-width:0}.group-pair{display:flex;align-items:flex-end;gap:3px;height:146px;width:100%;justify-content:center}.gbar-wrap{position:relative;width:min(18px,42%);display:flex;align-items:flex-end}.gbar-wrap .bar{width:100%;height:100%}.gbar-in{position:absolute;left:50%;top:7px;transform:translateX(-50%) rotate(180deg);writing-mode:vertical-rl;font-size:10px;font-weight:800;letter-spacing:.02em;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);white-space:nowrap;pointer-events:none}.gbar-above{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);font-size:9.5px;font-weight:800;white-space:nowrap;color:#7ef0c1;pointer-events:none}.gbar-wrap.exp .gbar-above{color:#ffb0a3}.gbar-above.lift{bottom:calc(100% + 17px)}.chart-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:4px 0 2px}.chart-legend .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .rowbar{display:grid;grid-template-columns:110px 1fr 76px;gap:10px;align-items:center;margin:10px 0;font-size:14px}
 .track{height:12px;background:#edf2ea;border-radius:99px;overflow:hidden}.fill{height:100%;background:var(--red);border-radius:99px}
 .fill.g{background:var(--accent2)}.fill.b{background:var(--blue)}.fill.y{background:var(--gold)}
@@ -294,7 +294,7 @@ label.fl{color:#c6d4ca}
     <button class="tool" id="toolSettings" aria-label="Settings">⚙</button>
     <button class="tool" id="toolExport" aria-label="Download backup">⬇</button>
     <select class="period" id="periodSel" aria-label="Period">
-      <option value="all">All time</option><option value="month">This month</option>
+      <option value="all">All time</option><option value="month" selected>This month</option>
       <option value="lastmonth">Last month</option><option value="year">This year</option>
       <option value="custom">Custom range…</option>
     </select>
@@ -563,7 +563,12 @@ window.__pinSuppressUntil=0;window.__pinFlowGrace=function(){window.__pinSuppres
 var toastT;function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove("on");},2600);}
 
 /* ---------- period ---------- */
-var period={mode:"all",from:"",to:""};
+var period={mode:"month",from:"",to:""};
+function resetPeriodDefaults(){
+  period={mode:"month",from:"",to:""};
+  $("periodSel").value="month";$("customRange").style.display="none";
+  $("reportPeriod").value="month";$("reportCustom").style.display="none";
+}
 function periodRange(mode,from,to){
   var t=todayStr(),p=t.split("-"),y=+p[0],m=+p[1];
   function ds(Y,M,D){return Y+"-"+String(M).padStart(2,"0")+"-"+String(D).padStart(2,"0");}
@@ -608,14 +613,26 @@ function barChart(el,cols){
     return '<div class="bar-col"><div class="bar-val">'+(c.value?inr(c.value):"")+'</div><div class="bar '+(c.cls||"")+'" style="height:'+Math.max(2,c.value/max*78)+'%"></div><div class="bar-lab">'+esc(c.label)+'</div></div>';
   }).join("")+'</div>';
 }
+function compactInr(v){
+  v=Math.round(+v||0);
+  function trim(s){return s.replace(/\.0+$/,"").replace(/(\.\d)0$/,"$1");}
+  if(v>=100000)return "₹"+trim((v/100000).toFixed(2))+"L";
+  if(v>=1000)return "₹"+trim((v/1000).toFixed(1))+"k";
+  return "₹"+v;
+}
 function groupedBarChart(el,groups){
   var vals=[];groups.forEach(function(g){vals.push(g.inc,g.exp);});
   if(!groups.length||vals.every(function(v){return !v;})){el.innerHTML='<div class="empty">'+(el.dataset.empty||"No data yet")+'</div>';return;}
   var max=Math.max.apply(null,vals)||1;
+  function gbar(value,cls,title,lift){
+    var pct=Math.max(2,value/max*100),px=pct/100*146,label="";
+    if(value)label=px>=46?'<span class="gbar-in">'+compactInr(value)+'</span>':'<span class="gbar-above'+(lift?" lift":"")+'">'+compactInr(value)+'</span>';
+    return '<div class="gbar-wrap '+cls+'" title="'+esc(title)+'" style="height:'+pct+'%"><div class="bar '+cls+'"></div>'+label+'</div>';
+  }
   el.innerHTML='<div class="group-bars">'+groups.map(function(g){
     return '<div class="group-col"><div class="group-pair">'+
-      '<div class="bar" title="'+esc(g.label)+' income '+inr(g.inc)+'" style="height:'+Math.max(2,g.inc/max*100)+'%"></div>'+
-      '<div class="bar exp" title="'+esc(g.label)+' expense '+inr(g.exp)+'" style="height:'+Math.max(2,g.exp/max*100)+'%"></div>'+
+      gbar(g.inc,"",g.label+" income "+inr(g.inc))+
+      gbar(g.exp,"exp",g.label+" expense "+inr(g.exp),g.inc>0&&g.inc/max*146<46&&g.exp>0&&g.exp/max*146<46)+
       '</div><div class="bar-lab">'+esc(g.label)+'</div></div>';
   }).join("")+'</div>';
 }
@@ -1677,7 +1694,7 @@ document.addEventListener("visibilitychange",function(){
     if(away>3000&&Date.now()>window.__pinSuppressUntil)lockApp();
   }
 });
-window.addEventListener("pageshow",function(e){if(e.persisted)lockApp();});
+window.addEventListener("pageshow",function(e){if(e.persisted){resetPeriodDefaults();renderAll();lockApp();}});
 window.addEventListener("pagehide",function(){lockApp();});
 function buildPad(){
   var keys=["1","2","3","4","5","6","7","8","9","","0","⌫"];
@@ -1880,7 +1897,7 @@ else if(!GOOGLE_CLIENT_ID)driveStatus("Ready to connect once the one-time Google
 
 /* init */
 $("billDue").value=todayStr();
-applyAccent();buildPad();renderAll();
+applyAccent();buildPad();resetPeriodDefaults();renderAll();
 lockApp();
 </script>
 </body>
