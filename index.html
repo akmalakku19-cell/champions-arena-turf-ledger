@@ -138,6 +138,10 @@ label.fl{display:block;font-weight:600;color:#4c5b50;margin:12px 0 7px}
 .lock.on{display:grid}
 .lock .logo{width:84px;height:84px;margin:auto}
 .pin-dots{font-size:34px;letter-spacing:.35em;margin:14px 0}
+.faceid-btn{display:none;margin:6px auto 4px;border:0;border-radius:999px;padding:14px 26px;font-size:17px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--th,#0da271),var(--th-deep,#0a7a55));box-shadow:0 12px 28px var(--th-glow,rgba(16,185,129,.35));cursor:pointer}
+.faceid-btn.on{display:block}
+.faceid-btn:active{transform:scale(.97)}
+.faceid-btn[disabled]{opacity:.55}
 .pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px;justify-content:center;margin-top:14px}
 .pad button{height:64px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font-size:24px;font-weight:700}
 .accent-dot{width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
@@ -585,6 +589,11 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
       <button class="btn" id="setPinBtn">Set PIN</button>
       <button class="btn ghost" id="removePinBtn">Remove PIN</button>
     </div>
+    <p class="hint" id="faceIdStatus" style="margin-top:16px"></p>
+    <div class="inline-form">
+      <button class="btn" id="faceIdBtn">Enable Face ID</button>
+    </div>
+    <p class="hint">Face ID is a quick unlock on this iPhone only. Your PIN always stays as backup if Face ID fails or is cancelled.</p>
   </div>
 
   <div class="card"><h2>Theme accent</h2>
@@ -656,6 +665,7 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
     <h2 style="font-family:'Barlow Condensed',sans-serif;font-size:34px;margin:14px 0 0">CHAMPIONS ARENA</h2>
     <p class="muted" style="color:#9fd8b8">Enter your PIN</p>
     <div class="pin-dots" id="pinDots">○○○○</div>
+    <button class="faceid-btn" id="faceIdUnlockBtn" type="button">◉&nbsp; Unlock with Face ID</button>
     <div class="pad" id="pinPad"></div>
   </div>
 </div>
@@ -703,7 +713,7 @@ var KEY="championsArenaTurfLedger.v1";
 var DEFAULTS={entries:[],partners:[],bills:[],
  cats:{income:["Turf Booking","Rent Income","Other Income"],
        expense:["Commission","Maintenance","Electricity","Staff / Salary","Water","Equipment","Other"]},
- settings:{pinHash:"",accent:"green",lastBackup:""}};
+ settings:{pinHash:"",accent:"green",lastBackup:"",faceIdCred:""}};
 var state=load();
 function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.entries)return Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),s);}catch(e){}return JSON.parse(JSON.stringify(DEFAULTS));}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(KEY+".updatedAt",String(Date.now()));}catch(e){toast("Storage full — export a backup");} if(window.__driveScheduleSync)window.__driveScheduleSync();}
@@ -2005,6 +2015,7 @@ function renderSettings(){
     state.bills=state.bills.filter(function(x){return x.id!==b.dataset.billdel;});save();renderAll();};});
   $("pinStatus").textContent=state.settings.pinHash?"PIN lock is ON. The app asks for your PIN when opened.":"No PIN set. Set one to lock the app on this device.";
   $("removePinBtn").style.display=state.settings.pinHash?"":"none";
+  renderFaceIdSettings();
   $("lastBackup").textContent=state.settings.lastBackup?("Last backup exported: "+state.settings.lastBackup):"No backup exported yet — export one and keep it safe.";
   normalizeAccent();
   $("accentRow").innerHTML=ACCENTS.map(function(a){
@@ -2100,6 +2111,7 @@ function showBismillahSplash(){
 }
 function unlockApp(){
   /* Single unlock path: splash first (above lock), then reveal. */
+  faceIdAutoTried=false;
   showBismillahSplash();
   $("lock").classList.remove("on");pinEntry="";renderPinDots();
 }
@@ -2111,6 +2123,14 @@ $("bSplash").addEventListener("click",function(){
 function lockApp(){
   if(!state.settings.pinHash)return;
   pinEntry="";renderPinDots();$("lock").classList.add("on");
+  updateFaceIdLockButton();
+  /* Try Face ID automatically once per lock engagement, only while
+     the app is actually visible (not on pagehide). If Apple blocks
+     the auto prompt, the button stays for a manual tap. */
+  if(!faceIdAutoTried&&document.visibilityState==="visible"&&faceIdEnabled()){
+    faceIdAutoTried=true;
+    setTimeout(function(){tryFaceIdUnlock(true);},400);
+  }
   /* Re-lock always engages under the splash; only kill a splash that
      is not freshly playing, so visibility/pagehide handlers firing
      around unlock cannot cancel the animation. When the splash ends
@@ -2142,6 +2162,123 @@ function buildPad(){
       });
     }
   };});
+}
+
+/* ---------- Face ID unlock (WebAuthn platform authenticator) ----------
+   Convenience unlock on this iPhone; PIN always remains as backup.
+   Only the credential ID is stored (not secret, device+domain bound);
+   face data never reaches the app — iOS only answers yes/no. */
+var faceIdAutoTried=false,faceIdBusy=false;
+function faceIdEnabled(){return !!(state.settings&&state.settings.faceIdCred);}
+function faceIdSupported(){
+  return !!(window.PublicKeyCredential&&navigator.credentials&&
+    navigator.credentials.create&&navigator.credentials.get&&window.isSecureContext);
+}
+function faceIdPlatformAvailable(){
+  if(!faceIdSupported())return Promise.resolve(false);
+  if(PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable){
+    return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+      .then(function(v){return !!v;}).catch(function(){return false;});
+  }
+  return Promise.resolve(true);
+}
+function b64urlEncode(buf){
+  var bytes=new Uint8Array(buf),str="";
+  for(var i=0;i<bytes.length;i++)str+=String.fromCharCode(bytes[i]);
+  return btoa(str).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function b64urlDecode(str){
+  str=String(str).replace(/-/g,"+").replace(/_/g,"/");
+  while(str.length%4)str+="=";
+  var bin=atob(str),bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return bytes.buffer;
+}
+function randBytes(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return a;}
+function renderFaceIdSettings(){
+  var btn=$("faceIdBtn"),st=$("faceIdStatus");
+  if(!btn||!st)return;
+  if(!faceIdSupported()){
+    st.textContent="Face ID unlock is not available in this browser. Open the app from your iPhone home screen / Safari to use it.";
+    btn.disabled=true;btn.textContent="Enable Face ID";return;
+  }
+  btn.disabled=false;
+  if(faceIdEnabled()){
+    st.textContent="Face ID unlock is ON for this iPhone. PIN remains your backup.";
+    btn.textContent="Disable Face ID";
+  }else if(!state.settings.pinHash){
+    st.textContent="Set a PIN first, then you can enable Face ID unlock.";
+    btn.textContent="Enable Face ID";
+  }else{
+    st.textContent="Face ID unlock is OFF. Enable it for quick unlock; PIN stays as backup.";
+    btn.textContent="Enable Face ID";
+  }
+  faceIdPlatformAvailable().then(function(ok){
+    if(!ok&&!faceIdEnabled()){
+      st.textContent="No Face ID / biometric authenticator found on this device, so Face ID unlock can't be enabled here. PIN lock still works.";
+      btn.disabled=true;
+    }
+  });
+}
+function updateFaceIdLockButton(){
+  var btn=$("faceIdUnlockBtn");if(!btn)return;
+  var show=faceIdEnabled()&&faceIdSupported()&&!!state.settings.pinHash;
+  btn.classList.toggle("on",show);
+  btn.disabled=faceIdBusy;
+}
+function enableFaceId(){
+  if(!state.settings.pinHash){toast("Set a PIN first, then enable Face ID");return;}
+  if(!faceIdSupported()){toast("Face ID not available in this browser");return;}
+  if(faceIdBusy)return;faceIdBusy=true;
+  if(window.__pinFlowGrace)window.__pinFlowGrace();
+  faceIdPlatformAvailable().then(function(ok){
+    if(!ok)throw new Error("no-platform-authenticator");
+    return navigator.credentials.create({publicKey:{
+      challenge:randBytes(32),
+      rp:{name:"Champions Arena Turf Ledger",id:location.hostname},
+      user:{id:randBytes(16),name:"turf-ledger-user",displayName:"Champions Arena Turf Ledger"},
+      pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"preferred"},
+      attestation:"none",timeout:60000
+    }});
+  }).then(function(cred){
+    faceIdBusy=false;
+    if(!cred||!cred.rawId)throw new Error("no-credential");
+    state.settings.faceIdCred=b64urlEncode(cred.rawId);
+    save();renderFaceIdSettings();updateFaceIdLockButton();
+    toast("Face ID enabled ✓ Next open, unlock with your face");
+  }).catch(function(e){
+    faceIdBusy=false;
+    if(e&&e.message==="no-platform-authenticator")toast("No Face ID found on this device");
+    else toast("Face ID setup cancelled — PIN still works");
+    renderFaceIdSettings();
+  });
+}
+function disableFaceId(){
+  state.settings.faceIdCred="";
+  save();renderFaceIdSettings();updateFaceIdLockButton();
+  toast("Face ID disabled — PIN unlock only");
+}
+function tryFaceIdUnlock(auto){
+  if(faceIdBusy||!faceIdEnabled()||!faceIdSupported())return Promise.resolve(false);
+  if(!$("lock").classList.contains("on"))return Promise.resolve(false);
+  faceIdBusy=true;updateFaceIdLockButton();
+  if(window.__pinFlowGrace)window.__pinFlowGrace();
+  return navigator.credentials.get({publicKey:{
+    challenge:randBytes(32),
+    rpId:location.hostname,
+    allowCredentials:[{id:b64urlDecode(state.settings.faceIdCred),type:"public-key",transports:["internal"]}],
+    userVerification:"required",timeout:60000
+  }}).then(function(assertion){
+    faceIdBusy=false;updateFaceIdLockButton();
+    if(assertion){unlockApp();return true;}
+    if(!auto)toast("Face ID didn't unlock — use your PIN");
+    return false;
+  }).catch(function(){
+    faceIdBusy=false;updateFaceIdLockButton();
+    if(!auto)toast("Face ID cancelled — use your PIN");
+    return false;
+  });
 }
 
 /* ---------- wiring ---------- */
@@ -2241,9 +2378,11 @@ $("setPinBtn").onclick=function(){
   hashPin(pin).then(function(h){state.settings.pinHash=h;$("pinInput").value="";save();renderSettings();toast("PIN set ✓ It will ask next time you open the app");});
 };
 $("removePinBtn").onclick=function(){
-  confirmBox("Remove PIN lock?","Anyone opening the app on this phone will see the ledger.",function(){
-    state.settings.pinHash="";save();renderSettings();toast("PIN removed");});
+  confirmBox("Remove PIN lock?","Anyone opening the app on this phone will see the ledger. Face ID unlock will also be turned off.",function(){
+    state.settings.pinHash="";state.settings.faceIdCred="";save();renderSettings();updateFaceIdLockButton();toast("PIN removed");});
 };
+$("faceIdBtn").onclick=function(){if(faceIdEnabled())disableFaceId();else enableFaceId();};
+$("faceIdUnlockBtn").onclick=function(){tryFaceIdUnlock(false);};
 $("resetBtn").onclick=function(){
   confirmBox("Reset ALL data?","Every entry, partner, bill and setting on this device will be deleted. This cannot be undone.",function(){
     confirmBox("Are you really sure?","Last chance — export a backup first if you might need this data.",function(){
