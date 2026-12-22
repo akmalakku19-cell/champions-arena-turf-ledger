@@ -571,6 +571,18 @@ html[data-mode="light"] .tool-badge{border-color:#fff}
 html[data-mode="light"] .note-row{background:#fff;border-color:var(--line);box-shadow:0 4px 16px rgba(20,60,40,.06)}
 html[data-mode="light"] .note-type.income{color:#0a7a55}html[data-mode="light"] .note-type.expense{color:#b3402e}html[data-mode="light"] .note-type.general{color:#8a6a14}
 html[data-mode="light"] #noteSaveBtn{color:#fff}
+#noteForm .inp{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+#noteDate{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.note-amt-row{display:flex;gap:8px;align-items:stretch}
+.note-amt-row #noteAmount{flex:0 1 42%;width:42%;min-width:0}
+.note-method{display:flex;gap:6px;flex:1;min-width:0}
+.note-method button{flex:1;min-width:0;min-height:38px;padding:7px 6px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:13px;font-weight:800}
+.note-method button.on{background:var(--th-soft);color:var(--th2);border-color:var(--th-line)}
+.note-method-lbl{flex:none;align-self:center;color:var(--muted);font-size:12px;font-weight:700}
+.note-method-tag{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;border:1px solid var(--line);color:var(--muted)}
+.note-method-tag.cash{color:#e8c26a;border-color:rgba(217,169,74,.5);background:rgba(217,169,74,.10)}
+.note-method-tag.bank{color:#7db8e8;border-color:rgba(96,165,250,.5);background:rgba(59,130,246,.10)}
+html[data-mode="light"] .note-method-tag.cash{color:#8a6a14}html[data-mode="light"] .note-method-tag.bank{color:#1d5fa8}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -863,7 +875,14 @@ html[data-mode="light"] #noteSaveBtn{color:#fff}
       <option value="expense">Expense</option>
     </select>
     <label class="fl" for="noteAmount">Amount ₹ (optional)</label>
-    <input class="inp" id="noteAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 2000" autocomplete="off">
+    <div class="note-amt-row">
+      <input class="inp" id="noteAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 2000" autocomplete="off">
+      <span class="note-method-lbl">via</span>
+      <div class="note-method" role="group" aria-label="Cash or bank">
+        <button type="button" id="noteMethodCash" aria-pressed="true">💵 Cash</button>
+        <button type="button" id="noteMethodBank" aria-pressed="false">🏦 Bank</button>
+      </div>
+    </div>
     <div class="form-btns">
       <button class="btn ghost" id="noteFormCancel">Cancel</button>
       <button class="btn dark" id="noteSaveBtn">Save note</button>
@@ -2994,6 +3013,7 @@ function normalizeNotesData(s){
     x.amount=(isFinite(amt)&&amt>0)?Math.round(amt*100)/100:0;
     x.type=(x.type==="income"||x.type==="expense")?x.type:"general";
     x.done=!!x.done;
+    x.method=(x.method==="bank")?"bank":"cash";
   });
   s.notes=s.notes.filter(function(x){return x.text;});
   return s;
@@ -3009,7 +3029,8 @@ function renderNotesBadge(){
   if(tb)tb.setAttribute("aria-label",n?("Notes, "+n+" pending"):"Notes");
 }
 var notesCursor=(function(){var p=todayStr().split("-");return{y:+p[0],m:+p[1]};})();
-var notesShowAll=false,noteEditingId=null;
+var notesShowAll=false,noteEditingId=null,noteMethod="cash";
+function setNoteMethod(m){noteMethod=(m==="bank")?"bank":"cash";var c=$("noteMethodCash"),b=$("noteMethodBank");if(c){c.classList.toggle("on",noteMethod==="cash");c.setAttribute("aria-pressed",noteMethod==="cash"?"true":"false");}if(b){b.classList.toggle("on",noteMethod==="bank");b.setAttribute("aria-pressed",noteMethod==="bank"?"true":"false");}}
 function notesMonthLabel(){return new Date(notesCursor.y,notesCursor.m-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});}
 function noteTypeLabel(t){return t==="income"?"Income":(t==="expense"?"Expense":"General");}
 function renderNotes(){
@@ -3042,6 +3063,7 @@ function renderNotes(){
       '<div class="note-meta"><span>'+esc(fmtDate(n.date))+'</span>'+
       '<span class="note-type '+esc(n.type)+'">'+noteTypeLabel(n.type)+'</span>'+
       (n.amount>0?'<span class="note-amt">'+inr(n.amount)+'</span>':"")+
+      '<span class="note-method-tag '+esc(n.method||"cash")+'">'+((n.method==="bank")?"🏦 Bank":"💵 Cash")+'</span>'+
       (n.done?'<span>Done ✓</span>':"")+'</div></div>'+
       '<div class="note-actions">'+
       '<button class="iconbtn" data-note-edit="'+esc(n.id)+'" aria-label="Edit note">✎</button>'+
@@ -3079,6 +3101,7 @@ function showNoteForm(n){
   $("noteDate").value=n?n.date:todayStr();
   $("noteType").value=n?n.type:"general";
   $("noteAmount").value=(n&&n.amount>0)?n.amount:"";
+  setNoteMethod(n?n.method:"cash");
   $("noteForm").classList.add("on");
   setTimeout(function(){$("noteText").focus();},60);
 }
@@ -3106,6 +3129,8 @@ $("notesClose").onclick=closeNotes;
 $("notesWrap").addEventListener("click",function(e){if(e.target===this)closeNotes();});
 $("noteAddBtn").onclick=function(){showNoteForm(null);};
 $("noteFormCancel").onclick=function(){hideNoteForm();};
+$("noteMethodCash").onclick=function(){setNoteMethod("cash");};
+$("noteMethodBank").onclick=function(){setNoteMethod("bank");};
 $("notesMonthPrev").onclick=function(){notesMoveMonth(-1);};
 $("notesMonthNext").onclick=function(){notesMoveMonth(1);};
 $("notesAllBtn").onclick=function(){notesShowAll=!notesShowAll;renderNotes();};
@@ -3121,10 +3146,10 @@ $("noteSaveBtn").onclick=function(){
   amount=Math.round(amount*100)/100;
   if(noteEditingId){
     var cur=ensureNotes().filter(function(x){return x.id===noteEditingId;})[0];
-    if(cur){cur.text=text;cur.date=date;cur.type=type;cur.amount=amount;}
+    if(cur){cur.text=text;cur.date=date;cur.type=type;cur.amount=amount;cur.method=noteMethod;}
     toast("Note updated ✓");
   }else{
-    ensureNotes().push({id:uid(),date:date,text:text,amount:amount,type:type,done:false});
+    ensureNotes().push({id:uid(),date:date,text:text,amount:amount,type:type,method:noteMethod,done:false});
     toast("Note saved ✓");
   }
   var p=date.split("-");notesCursor={y:+p[0],m:+p[1]};notesShowAll=false;
