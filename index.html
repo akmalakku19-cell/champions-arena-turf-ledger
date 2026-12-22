@@ -451,11 +451,16 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
 .staff-day small{display:block;font-size:11px;margin-top:2px;min-height:14px}
 .staff-day.present{background:linear-gradient(160deg,rgba(16,185,129,.42),rgba(10,92,61,.55));border-color:rgba(52,211,153,.75);color:#fff}
 .staff-day.present small{color:#a7f3d0}
+.staff-day.double{background:linear-gradient(160deg,rgba(245,197,66,.55),rgba(16,185,129,.55));border-color:var(--gold);color:#fff}
+.staff-day.double small{color:#ffe9a8}
 .staff-day.today{outline:2px solid var(--gold);color:#fff}
 .staff-day.blank{visibility:hidden}
 .staff-legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:12px}
 .staff-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
 .staff-actions .btn{flex:1;min-width:110px}
+.staff-salary{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);font-size:15px}
+.staff-salary b{font-size:22px}
+.staff-salary .muted{color:var(--muted);font-size:13px}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -681,6 +686,20 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
       <input class="inp" id="staffPhone" type="tel" placeholder="Phone number" autocomplete="off">
       <label class="fl" for="staffRole">Role (optional)</label>
       <input class="inp" id="staffRole" type="text" placeholder="e.g. Ground staff" autocomplete="off">
+      <label class="fl" for="staffSalaryType">Salary type</label>
+      <select class="inp" id="staffSalaryType">
+        <option value="monthly" selected>Monthly</option>
+        <option value="daily">Per day</option>
+      </select>
+      <div id="staffMonthlyRow">
+        <label class="fl" for="staffMonthlySalary">Monthly salary (₹/month)</label>
+        <input class="inp" id="staffMonthlySalary" type="number" inputmode="decimal" min="0" step="any" value="12000" placeholder="e.g. 12000" autocomplete="off">
+      </div>
+      <div id="staffDailyRow" style="display:none">
+        <label class="fl" for="staffDailySalary">Salary per day (₹/day)</label>
+        <input class="inp" id="staffDailySalary" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 500" autocomplete="off">
+      </div>
+      <p class="hint" id="staffSalaryHint">Monthly: daily rate = monthly salary ÷ days in month. Salary = counted days × daily rate. Full month present = full monthly salary. Double day counts as 2, so it adds one extra daily rate.</p>
       <div class="form-btns">
         <button class="btn ghost" id="staffFormCancel">Cancel</button>
         <button class="btn dark" id="staffSaveBtn">Save staff</button>
@@ -698,7 +717,7 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
     <div class="cal-head staff-month"><button class="navbtn" id="staffCalPrev" aria-label="Previous month">‹</button><b id="staffCalTitle"></b><button class="navbtn" id="staffCalNext" aria-label="Next month">›</button></div>
     <div class="staff-total" id="staffTotal"></div>
     <div class="staff-cal" id="staffCal"></div>
-    <div class="staff-legend"><span>✓ Present</span><span>Tap a date to mark / unmark</span></div>
+    <div class="staff-legend"><span>✓ Present (1)</span><span>★ Double day (2)</span><span>Tap a date: absent → present → double → absent</span></div>
     <div class="staff-actions">
       <button class="btn ghost" id="staffEditBtn">✎ Edit staff</button>
       <button class="btn redb" id="staffDeleteBtn">Delete staff</button>
@@ -721,6 +740,23 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
     <input class="inp" id="newCatName" type="text" placeholder="New category name, e.g. Advance salary" autocomplete="off">
     <button class="btn" type="button" id="newCatAdd">Add</button>
     <button class="btn ghost" type="button" id="newCatCancel">Cancel</button>
+  </div>
+  <div id="fStaffRow">
+    <div class="sec">👥 STAFF</div>
+    <label class="fl" for="fStaff">Staff (optional) — marks present on this date</label>
+    <select class="inp" id="fStaff"></select>
+    <div id="fStaffShiftRow" style="display:none">
+      <label class="fl" for="fStaffShift">Shift</label>
+      <select class="inp" id="fStaffShift">
+        <option value="1">Single day</option>
+        <option value="2">Double day (morning + night) ★</option>
+      </select>
+    </div>
+    <div class="inline-form" id="newStaffRow" style="display:none">
+      <input class="inp" id="newStaffName" type="text" placeholder="New staff name" autocomplete="off">
+      <button class="btn ghost" type="button" id="newStaffCancel">Cancel</button>
+    </div>
+    <p class="hint" id="fStaffHint" style="display:none">New staff will be added and marked present when you save this income.</p>
   </div>
   <div class="sec">💳 AMOUNT</div>
   <p class="hint">Fill either, or both, to log cash and bank for this date in one go</p>
@@ -1061,6 +1097,7 @@ function bindEntryButtons(root){
   Array.prototype.forEach.call(root.querySelectorAll("[data-del]"),function(b){b.onclick=function(){
     var e=state.entries.find(function(x){return x.id===b.dataset.del;});if(!e)return;
     confirmBox("Delete this entry?",esc(e.category)+" · "+fmtDate(e.date)+" · "+inr((+e.cash||0)+(+e.bank||0)),function(){
+      /* Deleting an income entry intentionally keeps staff attendance (safer); unmark it in Staff Register if needed. */
       state.entries=state.entries.filter(function(x){return x.id!==e.id;});save();renderAll();toast("Entry deleted");});};});
 }
 function renderLedger(){
@@ -1084,6 +1121,55 @@ function renderLedger(){
 /* ---------- entry form ---------- */
 var formType="income",editingId=null;
 var ADD_CAT_VALUE="__add_new_category__",prevCat="";
+var ADD_STAFF_VALUE="__add_new_staff__",prevStaff="";
+function hideNewStaffRow(){$("newStaffRow").style.display="none";$("fStaffHint").style.display="none";$("newStaffName").value="";}
+function syncStaffShiftVisibility(){
+  var show=formType==="income"&&!!$("fStaff").value;
+  $("fStaffShiftRow").style.display=show?"":"none";
+}
+function fillStaffOptions(selectedId){
+  var list=ensureStaff().slice().sort(function(a,b){return a.name.localeCompare(b.name);});
+  $("fStaff").innerHTML='<option value="">None</option>'+
+    list.map(function(st){return '<option value="'+esc(st.id)+'">'+esc(st.name)+'</option>';}).join("")+
+    '<option value="'+ADD_STAFF_VALUE+'">➕ Add new staff…</option>';
+  $("fStaff").value=(selectedId&&list.some(function(st){return st.id===selectedId;}))?selectedId:"";
+  prevStaff=$("fStaff").value;
+  hideNewStaffRow();
+  syncStaffShiftVisibility();
+}
+function syncStaffRowVisibility(){
+  $("fStaffRow").style.display=formType==="income"?"":"none";
+  if(formType!=="income")hideNewStaffRow();
+  syncStaffShiftVisibility();
+}
+function resolveStaffForSave(){
+  if(formType!=="income")return null;
+  var v=$("fStaff").value;
+  if(v===ADD_STAFF_VALUE){
+    var name=$("newStaffName").value.trim().replace(/\s+/g," ");
+    var existing=ensureStaff().filter(function(st){return st.name.toLowerCase()===name.toLowerCase();})[0];
+    if(existing)return existing;
+    var st={id:uid(),name:name,phone:"",role:"",salaryType:"monthly",monthlySalary:12000,dailySalary:0,attendance:{}};
+    ensureStaff().push(st);
+    return st;
+  }
+  return v?staffById(v):null;
+}
+function updateStaffAttendance(oldEntry,data,staff,shift){
+  shift=(+shift===2)?2:1;
+  if(oldEntry&&oldEntry.type==="income"&&oldEntry.staffId){
+    var changed=!staff||staff.id!==oldEntry.staffId||data.date!==oldEntry.date||data.type!=="income";
+    if(changed){
+      var stillLinked=state.entries.some(function(x){return x.id!==oldEntry.id&&x.type==="income"&&x.staffId===oldEntry.staffId&&x.date===oldEntry.date;});
+      if(!stillLinked){var oldStaff=staffById(oldEntry.staffId);if(oldStaff)delete oldStaff.attendance[oldEntry.date];}
+    }
+  }
+  if(staff&&data.type==="income"){
+    var sameLink=oldEntry&&oldEntry.type==="income"&&oldEntry.staffId===staff.id&&oldEntry.date===data.date;
+    var existing=+staff.attendance[data.date]||0;
+    staff.attendance[data.date]=sameLink?shift:Math.max(existing,shift);
+  }
+}
 function fillCatOptions(selected){
   var cats=state.cats[formType].slice();
   if(selected&&cats.indexOf(selected)===-1)cats.push(selected);
@@ -1097,6 +1183,7 @@ function setFormType(t){
   formType=t;
   $("togInc").className=t==="income"?"on-inc":"";$("togExp").className=t==="expense"?"on-exp":"";
   hideNewCatRow();
+  syncStaffRowVisibility();
   fillCatOptions(state.cats[t][0]);
 }
 function cancelNewCat(){
@@ -1121,23 +1208,35 @@ function openEntry(type,entry,dateOverride){
   setFormType(type);
   $("fDate").value=entry?entry.date:(dateOverride||todayStr());
   if(entry)fillCatOptions(entry.category);
+  fillStaffOptions(entry&&entry.type==="income"?entry.staffId:"");
+  $("fStaffShift").value=(entry&&+entry.staffShift===2)?"2":"1";
+  syncStaffRowVisibility();
   $("fCash").value=entry&&entry.cash?entry.cash:"";
   $("fBank").value=entry&&entry.bank?entry.bank:"";
   $("fNotes").value=entry?(entry.notes||""):"";
   $("saveNextBtn").style.display=editingId?"none":"";
   $("entryWrap").classList.add("on");
 }
-function closeEntry(){hideNewCatRow();$("entryWrap").classList.remove("on");}
+function closeEntry(){hideNewCatRow();hideNewStaffRow();$("entryWrap").classList.remove("on");}
 function saveEntry(nextDay){
   var cash=parseFloat($("fCash").value)||0,bank=parseFloat($("fBank").value)||0;
   if(cash<0||bank<0){toast("Amounts cannot be negative");return;}
   if(!cash&&!bank){toast("Enter a cash or bank amount");return;}
   if(!$("fDate").value){toast("Pick a date");return;}
   if($("fCat").value===ADD_CAT_VALUE){toast("Add the new category first, or tap Cancel");$("newCatName").focus();return;}
-  var data={type:formType,date:$("fDate").value,category:$("fCat").value,cash:cash,bank:bank,notes:$("fNotes").value.trim()};
-  if(editingId){var e=state.entries.find(function(x){return x.id===editingId;});if(e)Object.assign(e,data);toast("Entry updated");}
-  else{data.id=uid();state.entries.push(data);toast(formType==="income"?"Income saved ✓":"Expense saved ✓");}
-  save();renderAll();
+  if(formType==="income"&&$("fStaff").value===ADD_STAFF_VALUE&&!$("newStaffName").value.trim()){toast("Type the new staff name, or tap Cancel");$("newStaffName").focus();return;}
+  var staff=resolveStaffForSave();
+  var staffShift=staff&&+$("fStaffShift").value===2?2:(staff?1:0);
+  var notes=$("fNotes").value.trim();
+  if(staff&&notes.toLowerCase().indexOf(staff.name.toLowerCase())===-1)notes=notes?notes+" · Staff: "+staff.name:"Staff: "+staff.name;
+  if(staffShift===2&&notes.toLowerCase().indexOf("double day")===-1)notes=notes+" (double day ★)";
+  var data={type:formType,date:$("fDate").value,category:$("fCat").value,cash:cash,bank:bank,notes:notes,staffId:staff?staff.id:"",staffName:staff?staff.name:"",staffShift:staffShift};
+  var existing=editingId?state.entries.find(function(x){return x.id===editingId;}):null;
+  var oldEntry=existing?Object.assign({},existing):null;
+  updateStaffAttendance(oldEntry,data,staff,staffShift);
+  if(editingId){if(existing)Object.assign(existing,data);toast(staff?"Entry updated · "+staff.name+(staffShift===2?" marked double day ★":" marked present ✓"):"Entry updated");}
+  else{data.id=uid();state.entries.push(data);toast(staff?"Income saved ✓ "+staff.name+(staffShift===2?" marked double day ★":" marked present"):(formType==="income"?"Income saved ✓":"Expense saved ✓"));}
+  save();renderAll();renderStaff();
   if(nextDay&&!editingId){
     var d=new Date(data.date+"T00:00:00");d.setDate(d.getDate()+1);
     openEntry(formType,null,d.toLocaleDateString("en-CA"));
@@ -2372,12 +2471,15 @@ function tryFaceIdUnlock(auto){
 function normalizeStaffData(s){
   if(!s||typeof s!=="object")return s;
   if(!Array.isArray(s.staff))s.staff=[];
-  s.staff=s.staff.filter(function(x){return x&&typeof x==="object";}).map(function(x){
+  /* Mutate in place so staff object references stay valid across ensureStaff() calls. */
+  s.staff=s.staff.filter(function(x){return x&&typeof x==="object";});
+  s.staff.forEach(function(x){
     var att=(x.attendance&&typeof x.attendance==="object"&&!Array.isArray(x.attendance))?x.attendance:{};
     var clean={};
-    Object.keys(att).forEach(function(k){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&att[k])clean[k]=true;});
-    return {id:String(x.id||uid()),name:String(x.name||"").trim(),phone:String(x.phone||"").trim(),role:String(x.role||"").trim(),attendance:clean};
-  }).filter(function(x){return x.name;});
+    Object.keys(att).forEach(function(k){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&att[k])clean[k]=(+att[k]===2)?2:1;});
+    x.id=String(x.id||uid());x.name=String(x.name||"").trim();x.phone=String(x.phone||"").trim();x.role=String(x.role||"").trim();var sal=Number(x.dailySalary!=null?x.dailySalary:x.salaryPerDay);x.dailySalary=(isFinite(sal)&&sal>0)?Math.round(sal*100)/100:0;delete x.salaryPerDay;var msal=Number(x.monthlySalary);x.monthlySalary=(isFinite(msal)&&msal>0)?Math.round(msal*100)/100:12000;x.salaryType=(x.salaryType==="daily"||x.salaryType==="monthly")?x.salaryType:(x.dailySalary>0?"daily":"monthly");x.attendance=clean;
+  });
+  s.staff=s.staff.filter(function(x){return x.name;});
   return s;
 }
 function ensureStaff(){normalizeStaffData(state);return state.staff;}
@@ -2387,9 +2489,29 @@ function staffMonthLabel(){return new Date(staffCursor.y,staffCursor.m-1,1).toLo
 function staffPresentCount(st,y,m){
   var prefix=y+"-"+String(m).padStart(2,"0")+"-",dim=new Date(y,m,0).getDate(),n=0;
   Object.keys((st&&st.attendance)||{}).forEach(function(k){
-    if(k.indexOf(prefix)===0&&st.attendance[k]){var d=+k.slice(8,10);if(d>=1&&d<=dim)n++;}
+    if(k.indexOf(prefix)===0&&st.attendance[k]){var d=+k.slice(8,10);if(d>=1&&d<=dim)n+=(+st.attendance[k]===2)?2:1;}
   });
   return n;
+}
+function staffDoubleCount(st,y,m){
+  var prefix=y+"-"+String(m).padStart(2,"0")+"-",dim=new Date(y,m,0).getDate(),n=0;
+  Object.keys((st&&st.attendance)||{}).forEach(function(k){
+    if(k.indexOf(prefix)===0&&+st.attendance[k]===2){var d=+k.slice(8,10);if(d>=1&&d<=dim)n++;}
+  });
+  return n;
+}
+function staffSalaryType(st){if(st&&(st.salaryType==="daily"||st.salaryType==="monthly"))return st.salaryType;var sal=Number(st&&(st.dailySalary!=null?st.dailySalary:st.salaryPerDay));return (isFinite(sal)&&sal>0)?"daily":"monthly";}
+function staffMonthlySalary(st){var sal=Number(st&&st.monthlySalary);return (isFinite(sal)&&sal>0)?sal:12000;}
+function staffDailySalary(st,y,m){
+  if(staffSalaryType(st)==="daily"){var sal=Number(st&&(st.dailySalary!=null?st.dailySalary:st.salaryPerDay));return (isFinite(sal)&&sal>0)?sal:0;}
+  var dim=(y&&m)?new Date(y,m,0).getDate():new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate();
+  return staffMonthlySalary(st)/dim;
+}
+function staffMonthSalary(st,y,m){return staffPresentCount(st,y,m)*staffDailySalary(st,y,m);}
+function staffRateText(rate){rate=Number(rate)||0;return (Math.round(rate*100)%100===0)?inr(rate):"₹"+rate.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function staffSalaryMeta(st,y,m){
+  var total=staffMonthSalary(st,y,m);
+  return staffSalaryType(st)==="monthly"?(inr(staffMonthlySalary(st))+"/month · Salary "+inr(total)):(staffRateText(staffDailySalary(st,y,m))+"/day · Salary "+inr(total));
 }
 function staffById(id){return ensureStaff().filter(function(x){return x.id===id;})[0]||null;}
 function staffInitial(name){var t=String(name||"?").trim();return esc((t.charAt(0)||"?").toUpperCase());}
@@ -2404,7 +2526,9 @@ function renderStaff(){
   }else{
     $("staffList").innerHTML=list.map(function(st){
       var n=staffPresentCount(st,staffCursor.y,staffCursor.m);
-      var meta=[st.role,st.phone].filter(Boolean).join(" · ");
+      var dbl=staffDoubleCount(st,staffCursor.y,staffCursor.m);
+      var salaryMeta=staffSalaryMeta(st,staffCursor.y,staffCursor.m);
+      var meta=[st.role,st.phone,dbl?("★ "+dbl+" double day"+(dbl===1?"":"s")):"",salaryMeta].filter(Boolean).join(" · ");
       return '<button class="staff-row" data-staff-id="'+esc(st.id)+'"><span class="avatar">'+staffInitial(st.name)+'</span>'+
         '<span class="grow"><span class="staff-name">'+esc(st.name)+'</span>'+(meta?'<span class="staff-meta" style="display:block">'+esc(meta)+'</span>':'')+'</span>'+
         '<span class="staff-days"><b>'+n+'</b><span>days present</span></span><span aria-hidden="true">›</span></button>';
@@ -2419,26 +2543,38 @@ function renderStaff(){
   $("staffDetail").classList.toggle("on",!!sel);
   if(!sel)return;
   $("staffDetailName").textContent=sel.name;
-  $("staffDetailMeta").textContent=[sel.role,sel.phone].filter(Boolean).join(" · ");
+  var selDaily=staffDailySalary(sel,staffCursor.y,staffCursor.m);
+  $("staffDetailMeta").textContent=[sel.role,sel.phone,staffSalaryType(sel)==="monthly"?(inr(staffMonthlySalary(sel))+"/month"):(staffRateText(selDaily)+"/day")].filter(Boolean).join(" · ");
   var total=staffPresentCount(sel,staffCursor.y,staffCursor.m);
-  $("staffTotal").innerHTML='<b>'+total+'</b> day'+(total===1?"":"s")+' present in '+esc(label);
+  var dblTotal=staffDoubleCount(sel,staffCursor.y,staffCursor.m);
+  var salaryHtml='<div class="staff-salary">Salary: <b>'+inr(staffMonthSalary(sel,staffCursor.y,staffCursor.m))+'</b> <span class="muted">('+total+' counted day'+(total===1?"":"s")+' × '+staffRateText(selDaily)+'/day'+(staffSalaryType(sel)==="monthly"?' from '+inr(staffMonthlySalary(sel))+'/month':"")+(dblTotal?' · double day adds extra daily rate (×2 that day)':"")+')</span></div>';
+  $("staffTotal").innerHTML='<b>'+total+'</b> day'+(total===1?"":"s")+' present in '+esc(label)+(dblTotal?' · ★ '+dblTotal+' double day'+(dblTotal===1?"":"s")+' (counted as 2)':"")+salaryHtml;
   var first=new Date(staffCursor.y,staffCursor.m-1,1),dim=new Date(staffCursor.y,staffCursor.m,0).getDate(),today=todayStr();
   var html=["Su","Mo","Tu","We","Th","Fr","Sa"].map(function(d){return '<div class="dow">'+d+'</div>';}).join("");
   for(var i=0;i<first.getDay();i++)html+='<div class="staff-day blank"></div>';
   for(var d=1;d<=dim;d++){
     var ds=staffCursor.y+"-"+String(staffCursor.m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
-    var present=!!sel.attendance[ds];
-    html+='<button class="staff-day'+(present?" present":"")+(ds===today?" today":"")+'" data-staff-date="'+ds+'" aria-label="'+esc(fmtDate(ds))+(present?" present":" absent")+'" aria-pressed="'+present+'">'+d+'<small>'+(present?"✓ Present":"")+'</small></button>';
+    var attVal=+sel.attendance[ds]||0,present=attVal>0,doubleDay=attVal===2;
+    html+='<button class="staff-day'+(present?" present":"")+(doubleDay?" double":"")+(ds===today?" today":"")+'" data-staff-date="'+ds+'" aria-label="'+esc(fmtDate(ds))+(doubleDay?" double day, counted as 2":(present?" present":" absent"))+'" aria-pressed="'+present+'">'+d+'<small>'+(doubleDay?"★ 2 Double":(present?"✓ Present":""))+'</small></button>';
   }
   $("staffCal").innerHTML=html;
   Array.prototype.forEach.call($("staffCal").querySelectorAll("[data-staff-date]"),function(b){
     b.onclick=function(){
       var cur=staffById(staffSelectedId);if(!cur)return;
       var ds=b.dataset.staffDate;
-      if(cur.attendance[ds])delete cur.attendance[ds];else cur.attendance[ds]=true;
+      var curVal=+cur.attendance[ds]||0;
+      if(curVal===0)cur.attendance[ds]=1;
+      else if(curVal===1)cur.attendance[ds]=2;
+      else delete cur.attendance[ds];
       save();renderStaff();
     };
   });
+}
+function syncStaffSalaryForm(){
+  var monthly=$("staffSalaryType").value!=="daily";
+  $("staffMonthlyRow").style.display=monthly?"":"none";
+  $("staffDailyRow").style.display=monthly?"none":"";
+  $("staffSalaryHint").textContent=monthly?"Monthly: daily rate = monthly salary ÷ days in month. Salary = counted days × daily rate. Full month present = full monthly salary. Double day counts as 2, so it adds one extra daily rate.":"Per day: month salary = counted days × salary per day. Double day counts as 2, so that day salary is ×2.";
 }
 function showStaffForm(st){
   staffEditingId=st?st.id:null;
@@ -2447,6 +2583,11 @@ function showStaffForm(st){
   $("staffName").value=st?st.name:"";
   $("staffPhone").value=st?st.phone:"";
   $("staffRole").value=st?st.role:"";
+  $("staffSalaryType").value=st?staffSalaryType(st):"monthly";
+  $("staffMonthlySalary").value=st?staffMonthlySalary(st):12000;
+  var rawDaily=st?Number(st.dailySalary!=null?st.dailySalary:st.salaryPerDay):0;
+  $("staffDailySalary").value=(isFinite(rawDaily)&&rawDaily>0)?rawDaily:"";
+  syncStaffSalaryForm();
   $("staffMain").style.display="block";
   $("staffDetail").classList.remove("on");
   $("staffForm").classList.add("on");
@@ -2475,17 +2616,25 @@ $("toolStaff").onclick=openStaffRegister;
 $("staffClose").onclick=closeStaffRegister;
 $("staffWrap").addEventListener("click",function(e){if(e.target===this)closeStaffRegister();});
 $("staffAddBtn").onclick=function(){showStaffForm(null);};
+$("staffSalaryType").onchange=syncStaffSalaryForm;
 $("staffFormCancel").onclick=function(){hideStaffForm();renderStaff();};
 $("staffSaveBtn").onclick=function(){
   var name=$("staffName").value.trim().replace(/\s+/g," ");
   if(!name){toast("Enter staff name");$("staffName").focus();return;}
   var phone=$("staffPhone").value.trim(),role=$("staffRole").value.trim();
+  var salaryType=$("staffSalaryType").value==="daily"?"daily":"monthly";
+  var monthlyRaw=$("staffMonthlySalary").value.trim(),monthlySalary=monthlyRaw===""?12000:Number(monthlyRaw);
+  if(!isFinite(monthlySalary)||monthlySalary<=0){toast("Enter a valid monthly salary");$("staffMonthlySalary").focus();return;}
+  monthlySalary=Math.round(monthlySalary*100)/100;
+  var dailyRaw=$("staffDailySalary").value.trim(),dailySalary=dailyRaw===""?0:Number(dailyRaw);
+  if(!isFinite(dailySalary)||dailySalary<0||(salaryType==="daily"&&dailySalary<=0)){toast("Enter a valid salary per day");$("staffDailySalary").focus();return;}
+  dailySalary=Math.round(dailySalary*100)/100;
   if(staffEditingId){
     var cur=staffById(staffEditingId);
-    if(cur){cur.name=name;cur.phone=phone;cur.role=role;staffSelectedId=cur.id;}
+    if(cur){cur.name=name;cur.phone=phone;cur.role=role;cur.salaryType=salaryType;cur.monthlySalary=monthlySalary;cur.dailySalary=dailySalary;staffSelectedId=cur.id;}
     toast("Staff updated ✓");
   }else{
-    var st={id:uid(),name:name,phone:phone,role:role,attendance:{}};
+    var st={id:uid(),name:name,phone:phone,role:role,salaryType:salaryType,monthlySalary:monthlySalary,dailySalary:dailySalary,attendance:{}};
     ensureStaff().push(st);staffSelectedId=st.id;
     toast("Staff added ✓");
   }
@@ -2537,6 +2686,15 @@ $("fCat").addEventListener("change",function(){
     setTimeout(function(){$("newCatName").focus();},50);
   }else{prevCat=this.value;hideNewCatRow();}
 });
+$("fStaff").addEventListener("change",function(){
+  if(this.value===ADD_STAFF_VALUE){
+    $("newStaffRow").style.display="flex";$("fStaffHint").style.display="";
+    setTimeout(function(){$("newStaffName").focus();},50);
+  }else{prevStaff=this.value;hideNewStaffRow();}
+  syncStaffShiftVisibility();
+});
+$("newStaffCancel").onclick=function(){hideNewStaffRow();fillStaffOptions(prevStaff);};
+$("newStaffName").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("fCash").focus();}});
 $("newCatAdd").onclick=confirmNewCat;
 $("newCatCancel").onclick=cancelNewCat;
 $("newCatName").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();confirmNewCat();}});
