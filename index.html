@@ -2517,8 +2517,11 @@ function showBismillahSplash(){
   bSplashGraceUntil=bSplashShownAt+(bSplashReduced()?1100:2700);
   bSplashTimer=setTimeout(function(){hideBismillahSplash(false);},bSplashReduced()?800:2100);
 }
+function hubSessionUnlocked(){try{var q=new URLSearchParams(location.search);if(q.get("from")==="hub"){sessionStorage.setItem("abdulAppsUnlocked","1");q.delete("from");try{history.replaceState(null,"",location.pathname+(q.toString()?"?"+q.toString():"")+location.hash)}catch(e){}return true}return sessionStorage.getItem("abdulAppsUnlocked")==="1"}catch(e){return /[?&]from=hub(?:&|$)/.test(location.search)}}
+function markHubSessionUnlocked(){try{sessionStorage.setItem("abdulAppsUnlocked","1")}catch(e){}}
 function unlockApp(){
   /* Single unlock path: splash first (above lock), then reveal. */
+  markHubSessionUnlocked();
   faceIdAutoTried=false;
   showBismillahSplash();
   $("lock").classList.remove("on");pinEntry="";renderPinDots();
@@ -2529,7 +2532,7 @@ $("bSplash").addEventListener("click",function(){
   hideBismillahSplash(false);
 });
 function lockApp(){
-  if(!state.settings.pinHash)return;
+  if(!state.settings.pinHash||hubSessionUnlocked()){$("lock").classList.remove("on");return;}
   pinEntry="";renderPinDots();$("lock").classList.add("on");
   updateFaceIdLockButton();
   /* Try Face ID automatically once per lock engagement, only while
@@ -3187,7 +3190,7 @@ else if(!GOOGLE_CLIENT_ID)driveStatus("Ready to connect once the one-time Google
 $("billDue").value=todayStr();
 applyAccent();buildPad();resetPeriodDefaults();renderAll();
 lockApp();
-if(!state.settings.pinHash)showBismillahSplash();
+if(!state.settings.pinHash||hubSessionUnlocked())showBismillahSplash();
 </script>
 </body>
 </html>
