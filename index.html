@@ -417,6 +417,45 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
 .bottomnav .nav-add{min-height:52px;padding:0;background:transparent;box-shadow:none}
 .bottomnav .nav-plus{width:56px;height:56px;margin-top:-26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;line-height:1;color:#fff;background:linear-gradient(135deg,var(--th),var(--th-deep));border:3px solid rgba(6,10,8,.94);box-shadow:0 12px 28px var(--th-glow)}
 .bottomnav .nav-add:active .nav-plus{transform:scale(.94)}
+
+/* Staff Register */
+.tool.on{border-color:rgba(52,211,153,.75);background:rgba(16,185,129,.22);color:#a7f3d0}
+.staff-head{display:flex;align-items:center;gap:10px}
+.staff-head h2{margin:0;font-family:"Barlow Condensed",sans-serif;font-size:30px;letter-spacing:.02em}
+.staff-head .x{margin-left:auto}
+.staff-sub{color:var(--muted);font-size:14px;margin:4px 0 14px;line-height:1.45}
+.staff-month{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0}
+.staff-month b{font-size:17px}
+.staff-add{width:100%}
+.staff-form{display:none;background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.staff-form.on{display:block}
+.staff-form h3{margin:0 0 4px;font-size:17px}
+.staff-list{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.staff-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:15px;padding:13px 14px;color:var(--ink)}
+.staff-row:active{transform:scale(.99)}
+.staff-row .avatar{background:linear-gradient(135deg,#0da271,#0a5c3d)}
+.staff-name{font-weight:800;font-size:16px;overflow-wrap:anywhere}
+.staff-meta{color:var(--muted);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.staff-days{flex:none;text-align:center;background:rgba(16,185,129,.15);border:1px solid rgba(52,211,153,.4);color:#a7f3d0;border-radius:12px;padding:7px 10px;min-width:76px}
+.staff-days b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:24px;line-height:1;color:#fff}
+.staff-days span{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.staff-empty{text-align:center;color:var(--muted);padding:28px 12px;border:1px dashed var(--line);border-radius:15px;margin-top:12px;line-height:1.5}
+.staff-detail{display:none;margin-top:6px}
+.staff-detail.on{display:block}
+.staff-detail-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.staff-detail-top h3{margin:0;font-size:20px;flex:1;min-width:140px;overflow-wrap:anywhere}
+.staff-total{background:linear-gradient(120deg,rgba(16,185,129,.22),rgba(8,18,14,.72));border:1px solid rgba(52,211,153,.42);border-radius:15px;padding:13px 15px;margin:14px 0;font-weight:700}
+.staff-total b{color:#a7f3d0;font-family:"Barlow Condensed",sans-serif;font-size:28px;margin-right:6px}
+.staff-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.staff-day{aspect-ratio:.92;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);border-radius:11px;padding:5px 2px;text-align:center;font-weight:700;color:#c6d4ca;min-height:46px}
+.staff-day small{display:block;font-size:11px;margin-top:2px;min-height:14px}
+.staff-day.present{background:linear-gradient(160deg,rgba(16,185,129,.42),rgba(10,92,61,.55));border-color:rgba(52,211,153,.75);color:#fff}
+.staff-day.present small{color:#a7f3d0}
+.staff-day.today{outline:2px solid var(--gold);color:#fff}
+.staff-day.blank{visibility:hidden}
+.staff-legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:12px}
+.staff-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.staff-actions .btn{flex:1;min-width:110px}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -428,6 +467,7 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
   <div class="hero-tools">
     <button class="tool" id="toolSettings" aria-label="Settings">⚙</button>
     <button class="tool" id="toolExport" aria-label="Download backup">⬇</button>
+    <button class="tool" id="toolStaff" aria-label="Staff Register" title="Staff Register">👥</button>
     <select class="period" id="periodSel" aria-label="Period">
       <option value="all">All time</option><option value="month" selected>This month</option>
       <option value="lastmonth">Last month</option><option value="year">This year</option>
@@ -626,6 +666,46 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
   <button data-view="share"><span class="ni">⤴</span>Share</button>
 </nav>
 
+
+<!-- STAFF REGISTER -->
+<div class="sheet-wrap" id="staffWrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="Staff Register">
+  <div class="staff-head"><h2>👥 Staff Register</h2><button class="x" id="staffClose" aria-label="Close staff register">✕</button></div>
+  <p class="staff-sub">Add staff, tap a name, then tap dates in the calendar to mark present or absent.</p>
+  <div id="staffMain">
+    <button class="btn staff-add" id="staffAddBtn">＋ Add staff</button>
+    <div class="staff-form" id="staffForm">
+      <h3 id="staffFormTitle">Add staff</h3>
+      <label class="fl" for="staffName">Staff name</label>
+      <input class="inp" id="staffName" type="text" placeholder="e.g. Staff name" autocomplete="off">
+      <label class="fl" for="staffPhone">Phone (optional)</label>
+      <input class="inp" id="staffPhone" type="tel" placeholder="Phone number" autocomplete="off">
+      <label class="fl" for="staffRole">Role (optional)</label>
+      <input class="inp" id="staffRole" type="text" placeholder="e.g. Ground staff" autocomplete="off">
+      <div class="form-btns">
+        <button class="btn ghost" id="staffFormCancel">Cancel</button>
+        <button class="btn dark" id="staffSaveBtn">Save staff</button>
+      </div>
+    </div>
+    <div class="cal-head staff-month"><button class="navbtn" id="staffMonthPrev" aria-label="Previous month">‹</button><b id="staffMonthTitle"></b><button class="navbtn" id="staffMonthNext" aria-label="Next month">›</button></div>
+    <div class="staff-list" id="staffList"></div>
+  </div>
+  <div class="staff-detail" id="staffDetail">
+    <div class="staff-detail-top">
+      <button class="btn ghost" id="staffBackBtn">‹ Staff</button>
+      <h3 id="staffDetailName"></h3>
+    </div>
+    <p class="staff-meta" id="staffDetailMeta"></p>
+    <div class="cal-head staff-month"><button class="navbtn" id="staffCalPrev" aria-label="Previous month">‹</button><b id="staffCalTitle"></b><button class="navbtn" id="staffCalNext" aria-label="Next month">›</button></div>
+    <div class="staff-total" id="staffTotal"></div>
+    <div class="staff-cal" id="staffCal"></div>
+    <div class="staff-legend"><span>✓ Present</span><span>Tap a date to mark / unmark</span></div>
+    <div class="staff-actions">
+      <button class="btn ghost" id="staffEditBtn">✎ Edit staff</button>
+      <button class="btn redb" id="staffDeleteBtn">Delete staff</button>
+    </div>
+  </div>
+</div></div>
+
 <!-- ENTRY SHEET -->
 <div class="sheet-wrap" id="entryWrap"><div class="sheet" role="dialog" aria-label="Add entry">
   <div class="toggle">
@@ -716,12 +796,12 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
 <script>
 "use strict";
 var KEY="championsArenaTurfLedger.v1";
-var DEFAULTS={entries:[],partners:[],bills:[],
+var DEFAULTS={entries:[],partners:[],bills:[],staff:[],
  cats:{income:["Turf Booking","Rent Income","Other Income"],
        expense:["Commission","Maintenance","Electricity","Staff / Salary","Water","Equipment","Other"]},
  settings:{pinHash:"",accent:"green",lastBackup:"",faceIdCred:""}};
 var state=load();
-function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.entries)return Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),s);}catch(e){}return JSON.parse(JSON.stringify(DEFAULTS));}
+function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.entries){var merged=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),s);normalizeStaffData(merged);return merged;}}catch(e){}return JSON.parse(JSON.stringify(DEFAULTS));}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(KEY+".updatedAt",String(Date.now()));}catch(e){toast("Storage full — export a backup");} if(window.__driveScheduleSync)window.__driveScheduleSync();}
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -2057,7 +2137,7 @@ function importBackup(file){
       var s=JSON.parse(reader.result);
       if(!s||!Array.isArray(s.entries))throw new Error("bad");
       confirmBox("Import this backup?","It replaces everything currently in the app ("+s.entries.length+" entries in the backup).",function(){
-        state=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),s);save();applyAccent();renderAll();toast("Backup imported ✓");});
+        state=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),s);normalizeStaffData(state);save();applyAccent();renderAll();toast("Backup imported ✓");});
     }catch(e){toast("That file is not a valid backup");}
   };
   reader.readAsText(file);
@@ -2287,6 +2367,144 @@ function tryFaceIdUnlock(auto){
   });
 }
 
+
+/* ---------- staff register ---------- */
+function normalizeStaffData(s){
+  if(!s||typeof s!=="object")return s;
+  if(!Array.isArray(s.staff))s.staff=[];
+  s.staff=s.staff.filter(function(x){return x&&typeof x==="object";}).map(function(x){
+    var att=(x.attendance&&typeof x.attendance==="object"&&!Array.isArray(x.attendance))?x.attendance:{};
+    var clean={};
+    Object.keys(att).forEach(function(k){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&att[k])clean[k]=true;});
+    return {id:String(x.id||uid()),name:String(x.name||"").trim(),phone:String(x.phone||"").trim(),role:String(x.role||"").trim(),attendance:clean};
+  }).filter(function(x){return x.name;});
+  return s;
+}
+function ensureStaff(){normalizeStaffData(state);return state.staff;}
+var staffCursor=(function(){var p=todayStr().split("-");return{y:+p[0],m:+p[1]};})();
+var staffSelectedId=null,staffEditingId=null;
+function staffMonthLabel(){return new Date(staffCursor.y,staffCursor.m-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});}
+function staffPresentCount(st,y,m){
+  var prefix=y+"-"+String(m).padStart(2,"0")+"-",dim=new Date(y,m,0).getDate(),n=0;
+  Object.keys((st&&st.attendance)||{}).forEach(function(k){
+    if(k.indexOf(prefix)===0&&st.attendance[k]){var d=+k.slice(8,10);if(d>=1&&d<=dim)n++;}
+  });
+  return n;
+}
+function staffById(id){return ensureStaff().filter(function(x){return x.id===id;})[0]||null;}
+function staffInitial(name){var t=String(name||"?").trim();return esc((t.charAt(0)||"?").toUpperCase());}
+function renderStaff(){
+  ensureStaff();
+  var label=staffMonthLabel();
+  $("staffMonthTitle").textContent=label;
+  $("staffCalTitle").textContent=label;
+  var list=state.staff.slice().sort(function(a,b){return a.name.localeCompare(b.name);});
+  if(!list.length){
+    $("staffList").innerHTML='<div class="staff-empty">No staff added yet.<br>Tap <b>＋ Add staff</b> to add the first staff member.</div>';
+  }else{
+    $("staffList").innerHTML=list.map(function(st){
+      var n=staffPresentCount(st,staffCursor.y,staffCursor.m);
+      var meta=[st.role,st.phone].filter(Boolean).join(" · ");
+      return '<button class="staff-row" data-staff-id="'+esc(st.id)+'"><span class="avatar">'+staffInitial(st.name)+'</span>'+
+        '<span class="grow"><span class="staff-name">'+esc(st.name)+'</span>'+(meta?'<span class="staff-meta" style="display:block">'+esc(meta)+'</span>':'')+'</span>'+
+        '<span class="staff-days"><b>'+n+'</b><span>days present</span></span><span aria-hidden="true">›</span></button>';
+    }).join("");
+    Array.prototype.forEach.call($("staffList").querySelectorAll("[data-staff-id]"),function(b){
+      b.onclick=function(){staffSelectedId=b.dataset.staffId;renderStaff();};
+    });
+  }
+  var sel=staffSelectedId?staffById(staffSelectedId):null;
+  if(staffSelectedId&&!sel)staffSelectedId=null;
+  $("staffMain").style.display=sel?"none":"block";
+  $("staffDetail").classList.toggle("on",!!sel);
+  if(!sel)return;
+  $("staffDetailName").textContent=sel.name;
+  $("staffDetailMeta").textContent=[sel.role,sel.phone].filter(Boolean).join(" · ");
+  var total=staffPresentCount(sel,staffCursor.y,staffCursor.m);
+  $("staffTotal").innerHTML='<b>'+total+'</b> day'+(total===1?"":"s")+' present in '+esc(label);
+  var first=new Date(staffCursor.y,staffCursor.m-1,1),dim=new Date(staffCursor.y,staffCursor.m,0).getDate(),today=todayStr();
+  var html=["Su","Mo","Tu","We","Th","Fr","Sa"].map(function(d){return '<div class="dow">'+d+'</div>';}).join("");
+  for(var i=0;i<first.getDay();i++)html+='<div class="staff-day blank"></div>';
+  for(var d=1;d<=dim;d++){
+    var ds=staffCursor.y+"-"+String(staffCursor.m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    var present=!!sel.attendance[ds];
+    html+='<button class="staff-day'+(present?" present":"")+(ds===today?" today":"")+'" data-staff-date="'+ds+'" aria-label="'+esc(fmtDate(ds))+(present?" present":" absent")+'" aria-pressed="'+present+'">'+d+'<small>'+(present?"✓ Present":"")+'</small></button>';
+  }
+  $("staffCal").innerHTML=html;
+  Array.prototype.forEach.call($("staffCal").querySelectorAll("[data-staff-date]"),function(b){
+    b.onclick=function(){
+      var cur=staffById(staffSelectedId);if(!cur)return;
+      var ds=b.dataset.staffDate;
+      if(cur.attendance[ds])delete cur.attendance[ds];else cur.attendance[ds]=true;
+      save();renderStaff();
+    };
+  });
+}
+function showStaffForm(st){
+  staffEditingId=st?st.id:null;
+  $("staffFormTitle").textContent=st?"Edit staff":"Add staff";
+  $("staffSaveBtn").textContent=st?"Save changes":"Save staff";
+  $("staffName").value=st?st.name:"";
+  $("staffPhone").value=st?st.phone:"";
+  $("staffRole").value=st?st.role:"";
+  $("staffMain").style.display="block";
+  $("staffDetail").classList.remove("on");
+  $("staffForm").classList.add("on");
+  setTimeout(function(){$("staffName").focus();},60);
+}
+function hideStaffForm(){$("staffForm").classList.remove("on");staffEditingId=null;}
+function openStaffRegister(){
+  ensureStaff();
+  var p=todayStr().split("-");staffCursor={y:+p[0],m:+p[1]};
+  staffSelectedId=null;hideStaffForm();
+  renderStaff();
+  $("staffWrap").classList.add("on");
+  var tb=$("toolStaff");if(tb)tb.classList.add("on");
+}
+function closeStaffRegister(){
+  $("staffWrap").classList.remove("on");hideStaffForm();staffSelectedId=null;
+  var tb=$("toolStaff");if(tb)tb.classList.remove("on");
+}
+function staffMoveMonth(delta){
+  staffCursor.m+=delta;
+  if(staffCursor.m<1){staffCursor.m=12;staffCursor.y--;}
+  if(staffCursor.m>12){staffCursor.m=1;staffCursor.y++;}
+  renderStaff();
+}
+$("toolStaff").onclick=openStaffRegister;
+$("staffClose").onclick=closeStaffRegister;
+$("staffWrap").addEventListener("click",function(e){if(e.target===this)closeStaffRegister();});
+$("staffAddBtn").onclick=function(){showStaffForm(null);};
+$("staffFormCancel").onclick=function(){hideStaffForm();renderStaff();};
+$("staffSaveBtn").onclick=function(){
+  var name=$("staffName").value.trim().replace(/\s+/g," ");
+  if(!name){toast("Enter staff name");$("staffName").focus();return;}
+  var phone=$("staffPhone").value.trim(),role=$("staffRole").value.trim();
+  if(staffEditingId){
+    var cur=staffById(staffEditingId);
+    if(cur){cur.name=name;cur.phone=phone;cur.role=role;staffSelectedId=cur.id;}
+    toast("Staff updated ✓");
+  }else{
+    var st={id:uid(),name:name,phone:phone,role:role,attendance:{}};
+    ensureStaff().push(st);staffSelectedId=st.id;
+    toast("Staff added ✓");
+  }
+  hideStaffForm();save();renderStaff();
+};
+$("staffBackBtn").onclick=function(){staffSelectedId=null;renderStaff();};
+$("staffMonthPrev").onclick=function(){staffMoveMonth(-1);};
+$("staffMonthNext").onclick=function(){staffMoveMonth(1);};
+$("staffCalPrev").onclick=function(){staffMoveMonth(-1);};
+$("staffCalNext").onclick=function(){staffMoveMonth(1);};
+$("staffEditBtn").onclick=function(){var cur=staffById(staffSelectedId);if(cur)showStaffForm(cur);};
+$("staffDeleteBtn").onclick=function(){
+  var cur=staffById(staffSelectedId);if(!cur)return;
+  confirmBox("Delete staff?","Delete <b>"+esc(cur.name)+"</b> and all attendance records? This cannot be undone.",function(){
+    state.staff=ensureStaff().filter(function(x){return x.id!==cur.id;});
+    staffSelectedId=null;save();renderStaff();toast("Staff deleted");
+  });
+};
+
 /* ---------- wiring ---------- */
 function switchView(name){
   Array.prototype.forEach.call(document.querySelectorAll(".view"),function(v){v.classList.toggle("on",v.id==="view-"+name);});
@@ -2502,7 +2720,7 @@ async function driveConnectFlow(){
       var remoteAt=(remote&&remote.updatedAt)||0, localAt=driveLocalUpdated();
       var localEmpty=!state.entries||state.entries.length===0;
       if(remote&&remote.state&&(localEmpty||remoteAt>localAt)){
-        var apply=function(){state=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),remote.state);
+        var apply=function(){state=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),remote.state);normalizeStaffData(state);
           localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(KEY+".updatedAt",String(remoteAt));
           applyAccent();renderAll();driveStatus("Loaded your ledger from Google Drive ✓");toast("Ledger loaded from Drive ✓");};
         if(localEmpty)apply();
