@@ -2412,18 +2412,28 @@ async function driveDownload(id){
   if(!r.ok)throw new Error("Drive download failed ("+r.status+")");
   return r.json();
 }
+async function driveUploadOnce(payload,useId){
+  var meta=useId?{name:DRIVE_FILE}:{name:DRIVE_FILE,parents:["appDataFolder"]};
+  var form=new FormData();
+  form.append("metadata",new Blob([JSON.stringify(meta)],{type:"application/json"}));
+  form.append("file",new Blob([payload],{type:"application/json"}));
+  var url=useId?("https://www.googleapis.com/upload/drive/v3/files/"+useId+"?uploadType=multipart")
+                        :"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
+  return fetch(url,{method:useId?"PATCH":"POST",headers:driveHeaders(),body:form});
+}
 async function driveUpload(){
   if(!driveToken||driveBusy)return; driveBusy=true; driveStatus("Syncing to Google Drive…");
   try{
     var payload=JSON.stringify({updatedAt:driveLocalUpdated()||Date.now(),state:state});
-    var meta={name:DRIVE_FILE,parents:["appDataFolder"]};
-    var form=new FormData();
-    form.append("metadata",new Blob([JSON.stringify(meta)],{type:"application/json"}));
-    form.append("file",new Blob([payload],{type:"application/json"}));
-    var url=driveFileId?("https://www.googleapis.com/upload/drive/v3/files/"+driveFileId+"?uploadType=multipart")
-                        :"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
-    var r=await fetch(url,{method:driveFileId?"PATCH":"POST",headers:driveHeaders(),body:form});
-    if(!r.ok)throw new Error("Drive upload failed ("+r.status+")");
+    var r=await driveUploadOnce(payload,driveFileId);
+    if(!r.ok&&(r.status===403||r.status===404)&&driveFileId){
+      driveFileId="";localStorage.removeItem(KEY+".driveFileId");
+      var f=await driveFind().catch(function(){return null;});
+      if(f&&f.id){driveFileId=f.id;localStorage.setItem(KEY+".driveFileId",f.id);r=await driveUploadOnce(payload,driveFileId);}
+      else r=await driveUploadOnce(payload,"");
+    }
+    if(!r.ok){var detail="";try{var ej=await r.json();detail=(ej&&ej.error&&(ej.error.message||ej.error.status))||"";}catch(_){ }
+      throw new Error("Drive upload failed ("+r.status+")"+(detail?" — "+detail:""));}
     var j=await r.json(); if(j.id){driveFileId=j.id;localStorage.setItem(KEY+".driveFileId",j.id);}
     state.settings.lastBackup=fmtDate(todayStr());
     driveStatus("Synced to Google Drive ✓ "+new Date().toLocaleTimeString());
@@ -2459,7 +2469,7 @@ function driveConnect(){
     scope:"https://www.googleapis.com/auth/drive.appdata",
     callback:function(resp){if(resp&&resp.access_token){driveToken=resp.access_token;sessionStorage.setItem("driveToken",driveToken);driveConnectFlow();}
       else driveStatus("Google sign-in was cancelled.");}});
-  client.requestAccessToken();
+  client.requestAccessToken({prompt:"consent select_account"});
 }
 $("driveConnectBtn").onclick=driveConnect;
 $("driveSyncBtn").onclick=function(){if(!driveToken){driveConnect();}else driveUpload();};
