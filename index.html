@@ -537,6 +537,40 @@ html[data-mode="light"] .track{background:#e7efe7}html[data-mode="light"] .bar-v
 html[data-mode="light"] .iconbtn{color:var(--ink)}html[data-mode="light"] .quickrow button{background:#fff}
 html[data-mode="light"] .pay-amt input{background:#fff;color:var(--ink)}
 html[data-mode="light"] #view-share .card:first-child::before{opacity:.18}html[data-mode="light"] #view-share .card:first-child h2{text-shadow:none}
+
+/* Notes */
+.tool{position:relative}
+.tool-badge{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#e0524d;color:#fff;font-size:11px;font-weight:800;line-height:1;display:grid;place-items:center;border:2px solid #050807;pointer-events:none}
+.tool-badge[hidden]{display:none}
+html[data-mode="light"] .tool-badge{border-color:#fff}
+.notes-summary{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
+.notes-summary .chip{border:1px solid var(--line);color:var(--muted)}
+.notes-summary .chip b{color:var(--ink)}
+.notes-filter{display:flex;align-items:center;gap:8px;margin:12px 0 4px}
+.notes-filter .cal-head{flex:1;margin:0}
+.notes-all{flex:none}
+.notes-all.on{background:var(--th-soft);color:var(--th2);border-color:var(--th-line)}
+.notes-list{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.note-row{display:flex;gap:11px;align-items:flex-start;background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:13px;padding:11px 12px}
+.note-tick{flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--th-line);background:transparent;color:transparent;font-size:15px;font-weight:900;display:grid;place-items:center;margin-top:1px}
+.note-tick:active{transform:scale(.94)}
+.note-row.done .note-tick{background:linear-gradient(135deg,var(--th),var(--th-deep));color:#fff;border-color:transparent}
+.note-main{flex:1;min-width:0}
+.note-text{font-weight:700;font-size:15px;line-height:1.4;overflow-wrap:anywhere;white-space:pre-wrap}
+.note-row.done .note-text{color:var(--muted);text-decoration:line-through}
+.note-meta{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:5px;color:var(--muted);font-size:12px}
+.note-type{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;border:1px solid var(--line)}
+.note-type.income{color:#34d399;border-color:rgba(52,211,153,.5);background:rgba(16,185,129,.12)}
+.note-type.expense{color:#f0766f;border-color:rgba(224,82,77,.5);background:rgba(224,82,77,.10)}
+.note-type.general{color:#e8c26a;border-color:rgba(217,169,74,.5);background:rgba(217,169,74,.10)}
+.note-amt{font-weight:800;color:var(--ink)}
+.note-row.done .note-amt{color:var(--muted)}
+.note-actions{display:flex;flex-direction:column;gap:6px;flex:none}
+.note-actions .iconbtn{width:30px;height:30px;min-height:30px;font-size:13px}
+#noteSaveBtn{background:linear-gradient(135deg,var(--th),var(--th-deep));color:#fff;border-color:transparent}
+html[data-mode="light"] .note-row{background:#fff;border-color:var(--line);box-shadow:0 4px 16px rgba(20,60,40,.06)}
+html[data-mode="light"] .note-type.income{color:#0a7a55}html[data-mode="light"] .note-type.expense{color:#b3402e}html[data-mode="light"] .note-type.general{color:#8a6a14}
+html[data-mode="light"] #noteSaveBtn{color:#fff}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -549,6 +583,7 @@ html[data-mode="light"] #view-share .card:first-child::before{opacity:.18}html[d
     <button class="tool" id="toolSettings" aria-label="Settings">⚙</button>
     <button class="tool" id="toolExport" aria-label="Download backup">⬇</button>
     <button class="tool" id="toolStaff" aria-label="Staff Register" title="Staff Register">👥</button>
+    <button class="tool" id="toolNotes" aria-label="Notes" title="Notes">📝<span class="tool-badge" id="notesBadge" hidden></span></button>
     <select class="period" id="periodSel" aria-label="Period">
       <option value="all">All time</option><option value="month" selected>This month</option>
       <option value="lastmonth">Last month</option><option value="year">This year</option>
@@ -810,6 +845,38 @@ html[data-mode="light"] #view-share .card:first-child::before{opacity:.18}html[d
   </div>
 </div></div>
 
+<!-- NOTES -->
+<div class="sheet-wrap" id="notesWrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="Notes">
+  <div class="staff-head"><h2>📝 Notes</h2><button class="x" id="notesClose" aria-label="Close notes">✕</button></div>
+  <p class="staff-sub">Note down advance payments or anything to add later. At month end, check here, add it in Income / Expense, then tick ✓ done.</p>
+  <button class="btn staff-add" id="noteAddBtn">＋ Add note</button>
+  <div class="staff-form" id="noteForm">
+    <h3 id="noteFormTitle">Add note</h3>
+    <label class="fl" for="noteText">Note</label>
+    <textarea class="inp" id="noteText" rows="2" placeholder="e.g. Advance salary paid to Jalal"></textarea>
+    <label class="fl" for="noteDate">Date</label>
+    <input class="inp" id="noteDate" type="date">
+    <label class="fl" for="noteType">Type</label>
+    <select class="inp" id="noteType">
+      <option value="general" selected>General</option>
+      <option value="income">Income</option>
+      <option value="expense">Expense</option>
+    </select>
+    <label class="fl" for="noteAmount">Amount ₹ (optional)</label>
+    <input class="inp" id="noteAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 2000" autocomplete="off">
+    <div class="form-btns">
+      <button class="btn ghost" id="noteFormCancel">Cancel</button>
+      <button class="btn dark" id="noteSaveBtn">Save note</button>
+    </div>
+  </div>
+  <div class="notes-filter">
+    <div class="cal-head staff-month"><button class="navbtn" id="notesMonthPrev" aria-label="Previous month">‹</button><b id="notesMonthTitle"></b><button class="navbtn" id="notesMonthNext" aria-label="Next month">›</button></div>
+    <button class="btn ghost notes-all" id="notesAllBtn">All</button>
+  </div>
+  <div class="notes-summary" id="notesSummary"></div>
+  <div class="notes-list" id="notesList"></div>
+</div></div>
+
 <!-- ENTRY SHEET -->
 <div class="sheet-wrap" id="entryWrap"><div class="sheet" role="dialog" aria-label="Add entry">
   <div class="toggle">
@@ -928,7 +995,7 @@ html[data-mode="light"] #view-share .card:first-child::before{opacity:.18}html[d
 <script>
 "use strict";
 var KEY="championsArenaTurfLedger.v1";
-var DEFAULTS={entries:[],partners:[],bills:[],staff:[],partnerPayouts:{},dailyClosings:{},
+var DEFAULTS={entries:[],partners:[],bills:[],staff:[],notes:[],partnerPayouts:{},dailyClosings:{},
  cats:{income:["Turf Booking","Rent Income","Other Income"],
        expense:["Commission","Maintenance","Electricity","Staff / Salary","Water","Equipment","Other"]},
  settings:{pinHash:"",accent:"green",mode:"dark",lastBackup:"",faceIdCred:""}};
@@ -2182,6 +2249,7 @@ function corporatePdfBlob(d,logoBase64){
 /* ---------- fresh look extras: payouts, closing, alerts, compare ---------- */
 function normalizeExtraData(s){
   if(!s||typeof s!=="object")return s;
+  normalizeNotesData(s);
   if(!s.partnerPayouts||typeof s.partnerPayouts!=="object"||Array.isArray(s.partnerPayouts))s.partnerPayouts={};
   if(!s.dailyClosings||typeof s.dailyClosings!=="object"||Array.isArray(s.dailyClosings))s.dailyClosings={};
   if(!s.settings)s.settings={pinHash:"",accent:"green",mode:"dark",lastBackup:"",faceIdCred:""};
@@ -2308,7 +2376,7 @@ function renderAll(){
   var cb=$("cashBankChart");cb.dataset.empty="No activity logged";
   barChart(cb,[{label:"Cash in",value:t.cashInc,cls:"cashb"},{label:"Cash out",value:t.cashExp,cls:"exp"},
                {label:"Bank in",value:t.bankInc,cls:"bankb"},{label:"Bank out",value:t.bankExp,cls:"exp"}]);
-  renderCalendar();renderLedger();renderAnalyst(t,all,list,r);renderShare(t,r);renderSettings();renderDue();renderAlerts(t,r);renderMonthCompare();renderDailyClosing();
+  renderCalendar();renderLedger();renderAnalyst(t,all,list,r);renderShare(t,r);renderSettings();renderDue();renderAlerts(t,r);renderMonthCompare();renderDailyClosing();renderNotes();
 }
 function renderDue(){
   var today=todayStr();
@@ -2910,6 +2978,157 @@ $("staffDeleteBtn").onclick=function(){
     state.staff=ensureStaff().filter(function(x){return x.id!==cur.id;});
     staffSelectedId=null;save();renderStaff();toast("Staff deleted");
   });
+};
+
+
+/* ---------- notes ---------- */
+function normalizeNotesData(s){
+  if(!s||typeof s!=="object")return s;
+  if(!Array.isArray(s.notes))s.notes=[];
+  s.notes=s.notes.filter(function(x){return x&&typeof x==="object";});
+  s.notes.forEach(function(x){
+    x.id=String(x.id||uid());
+    x.date=/^\d{4}-\d{2}-\d{2}$/.test(x.date||"")?x.date:todayStr();
+    x.text=String(x.text||"").trim();
+    var amt=Number(x.amount);
+    x.amount=(isFinite(amt)&&amt>0)?Math.round(amt*100)/100:0;
+    x.type=(x.type==="income"||x.type==="expense")?x.type:"general";
+    x.done=!!x.done;
+  });
+  s.notes=s.notes.filter(function(x){return x.text;});
+  return s;
+}
+function ensureNotes(){normalizeNotesData(state);return state.notes;}
+function notesPendingCount(){return ensureNotes().filter(function(n){return !n.done;}).length;}
+function renderNotesBadge(){
+  var b=$("notesBadge");if(!b)return;
+  var n=notesPendingCount();
+  b.textContent=n>99?"99+":String(n);
+  b.hidden=!n;
+  var tb=$("toolNotes");
+  if(tb)tb.setAttribute("aria-label",n?("Notes, "+n+" pending"):"Notes");
+}
+var notesCursor=(function(){var p=todayStr().split("-");return{y:+p[0],m:+p[1]};})();
+var notesShowAll=false,noteEditingId=null;
+function notesMonthLabel(){return new Date(notesCursor.y,notesCursor.m-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});}
+function noteTypeLabel(t){return t==="income"?"Income":(t==="expense"?"Expense":"General");}
+function renderNotes(){
+  renderNotesBadge();
+  var listEl=$("notesList");if(!listEl)return;
+  $("notesMonthTitle").textContent=notesShowAll?"All months":notesMonthLabel();
+  $("notesAllBtn").classList.toggle("on",notesShowAll);
+  var prefix=notesCursor.y+"-"+String(notesCursor.m).padStart(2,"0")+"-";
+  var list=ensureNotes().filter(function(n){return notesShowAll||n.date.indexOf(prefix)===0;});
+  list=list.slice().sort(function(a,b){
+    if(a.done!==b.done)return a.done?1:-1;
+    return b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id));
+  });
+  var pending=list.filter(function(n){return !n.done;});
+  var done=list.length-pending.length;
+  var pendInc=pending.filter(function(n){return n.type==="income";}).reduce(function(s,n){return s+(+n.amount||0);},0);
+  var pendExp=pending.filter(function(n){return n.type==="expense";}).reduce(function(s,n){return s+(+n.amount||0);},0);
+  var chips=['<span class="chip"><b>'+pending.length+'</b> pending</span>','<span class="chip"><b>'+done+'</b> done ✓</span>'];
+  if(pendInc>0)chips.push('<span class="chip">Income to add <b>'+inr(pendInc)+'</b></span>');
+  if(pendExp>0)chips.push('<span class="chip">Expense to add <b>'+inr(pendExp)+'</b></span>');
+  $("notesSummary").innerHTML=chips.join("");
+  if(!list.length){
+    listEl.innerHTML='<div class="staff-empty">No notes '+(notesShowAll?"yet":"for "+esc(notesMonthLabel()))+'.<br>Tap <b>＋ Add note</b> to note an advance payment or anything to check later.</div>';
+    return;
+  }
+  listEl.innerHTML=list.map(function(n){
+    return '<div class="note-row'+(n.done?" done":"")+'">'+
+      '<button class="note-tick" data-note-tick="'+esc(n.id)+'" aria-label="'+(n.done?"Mark not done":"Mark done")+'" aria-pressed="'+(n.done?"true":"false")+'">✓</button>'+
+      '<div class="note-main"><div class="note-text">'+esc(n.text)+'</div>'+
+      '<div class="note-meta"><span>'+esc(fmtDate(n.date))+'</span>'+
+      '<span class="note-type '+esc(n.type)+'">'+noteTypeLabel(n.type)+'</span>'+
+      (n.amount>0?'<span class="note-amt">'+inr(n.amount)+'</span>':"")+
+      (n.done?'<span>Done ✓</span>':"")+'</div></div>'+
+      '<div class="note-actions">'+
+      '<button class="iconbtn" data-note-edit="'+esc(n.id)+'" aria-label="Edit note">✎</button>'+
+      '<button class="iconbtn" data-note-del="'+esc(n.id)+'" aria-label="Delete note">🗑</button>'+
+      '</div></div>';
+  }).join("");
+  Array.prototype.forEach.call(listEl.querySelectorAll("[data-note-tick]"),function(b){
+    b.onclick=function(){
+      var n=ensureNotes().filter(function(x){return x.id===b.dataset.noteTick;})[0];if(!n)return;
+      n.done=!n.done;save();renderNotes();
+      toast(n.done?"Note done ✓":"Note pending again");
+    };
+  });
+  Array.prototype.forEach.call(listEl.querySelectorAll("[data-note-edit]"),function(b){
+    b.onclick=function(){
+      var n=ensureNotes().filter(function(x){return x.id===b.dataset.noteEdit;})[0];if(n)showNoteForm(n);
+    };
+  });
+  Array.prototype.forEach.call(listEl.querySelectorAll("[data-note-del]"),function(b){
+    b.onclick=function(){
+      var n=ensureNotes().filter(function(x){return x.id===b.dataset.noteDel;})[0];if(!n)return;
+      confirmBox("Delete note?","Delete <b>"+esc(n.text)+"</b> ("+esc(fmtDate(n.date))+")? This cannot be undone.",function(){
+        state.notes=ensureNotes().filter(function(x){return x.id!==n.id;});
+        if(noteEditingId===n.id)hideNoteForm();
+        save();renderNotes();toast("Note deleted");
+      });
+    };
+  });
+}
+function showNoteForm(n){
+  noteEditingId=n?n.id:null;
+  $("noteFormTitle").textContent=n?"Edit note":"Add note";
+  $("noteSaveBtn").textContent=n?"Save changes":"Save note";
+  $("noteText").value=n?n.text:"";
+  $("noteDate").value=n?n.date:todayStr();
+  $("noteType").value=n?n.type:"general";
+  $("noteAmount").value=(n&&n.amount>0)?n.amount:"";
+  $("noteForm").classList.add("on");
+  setTimeout(function(){$("noteText").focus();},60);
+}
+function hideNoteForm(){$("noteForm").classList.remove("on");noteEditingId=null;}
+function openNotes(){
+  ensureNotes();
+  var p=todayStr().split("-");notesCursor={y:+p[0],m:+p[1]};notesShowAll=false;
+  hideNoteForm();renderNotes();
+  $("notesWrap").classList.add("on");
+  var tb=$("toolNotes");if(tb)tb.classList.add("on");
+}
+function closeNotes(){
+  $("notesWrap").classList.remove("on");hideNoteForm();
+  var tb=$("toolNotes");if(tb)tb.classList.remove("on");
+}
+function notesMoveMonth(delta){
+  notesShowAll=false;
+  notesCursor.m+=delta;
+  if(notesCursor.m<1){notesCursor.m=12;notesCursor.y--;}
+  if(notesCursor.m>12){notesCursor.m=1;notesCursor.y++;}
+  renderNotes();
+}
+$("toolNotes").onclick=openNotes;
+$("notesClose").onclick=closeNotes;
+$("notesWrap").addEventListener("click",function(e){if(e.target===this)closeNotes();});
+$("noteAddBtn").onclick=function(){showNoteForm(null);};
+$("noteFormCancel").onclick=function(){hideNoteForm();};
+$("notesMonthPrev").onclick=function(){notesMoveMonth(-1);};
+$("notesMonthNext").onclick=function(){notesMoveMonth(1);};
+$("notesAllBtn").onclick=function(){notesShowAll=!notesShowAll;renderNotes();};
+$("noteSaveBtn").onclick=function(){
+  var text=$("noteText").value.trim();
+  if(!text){toast("Write the note first");$("noteText").focus();return;}
+  var date=$("noteDate").value||todayStr();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast("Pick a date");$("noteDate").focus();return;}
+  var type=$("noteType").value;
+  if(type!=="income"&&type!=="expense")type="general";
+  var amtRaw=$("noteAmount").value.trim(),amount=amtRaw===""?0:Number(amtRaw);
+  if(!isFinite(amount)||amount<0){toast("Enter a valid amount, or leave it blank");$("noteAmount").focus();return;}
+  amount=Math.round(amount*100)/100;
+  if(noteEditingId){
+    var cur=ensureNotes().filter(function(x){return x.id===noteEditingId;})[0];
+    if(cur){cur.text=text;cur.date=date;cur.type=type;cur.amount=amount;}
+    toast("Note updated ✓");
+  }else{
+    ensureNotes().push({id:uid(),date:date,text:text,amount:amount,type:type,done:false});
+    toast("Note saved ✓");
+  }
+  var p=date.split("-");notesCursor={y:+p[0],m:+p[1]};notesShowAll=false;
+  hideNoteForm();save();renderNotes();
 };
 
 /* ---------- wiring ---------- */
