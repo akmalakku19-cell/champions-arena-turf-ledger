@@ -2200,15 +2200,18 @@ var DENOMS=[500,200,100,50,20,10];
 function closingCounted(c){if(!c)return 0;var n=+c.coins||0;DENOMS.forEach(function(d){n+=d*(+((c.counts||{})[d])||0);});return n;}
 function renderDailyClosing(){
   ensureExtra();var today=todayStr(),saved=state.dailyClosings[today]||null;
-  var expected=totals(state.entries).cashBal;
+  var r=selectedRange();
+  var periodNames={today:"Today",month:"This month",lastmonth:"Last month",year:"This year",custom:"Custom",all:"All time"};
+  var periodLabel=(period.mode==="today"||period.mode==="custom")?r.label:(periodNames[period.mode]||"Selected period")+(r.label&&period.mode!=="all"?" · "+r.label:"");
+  var expected=totals(state.entries.filter(function(e){return inRange(e,r);})).cashBal;
   var counted=saved?closingCounted(saved):0,diff=counted-expected;
-  var html='<p class="hint" style="margin-top:0">Count today\'s cash ('+fmtDate(today)+') and match with ledger cash balance.</p><div class="denom-grid">'+
+  var html='<p class="hint" style="margin-top:0">Count today\'s cash ('+fmtDate(today)+') and match with ledger cash balance for '+esc(periodLabel)+'.</p><div class="denom-grid">'+
     DENOMS.map(function(d){var v=saved&&saved.counts?saved.counts[d]:"";return '<div class="denom"><label>₹'+d+' notes</label><input class="inp denom-in" data-denom="'+d+'" type="number" inputmode="numeric" min="0" placeholder="0" value="'+(v||"")+'"></div>';}).join("")+
     '<div class="denom"><label>Coins ₹</label><input class="inp" id="closeCoins" type="number" inputmode="decimal" min="0" placeholder="0" value="'+(saved&&saved.coins?saved.coins:"")+'"></div></div>'+
     '<div style="margin-top:10px"><div class="close-line"><span>Counted cash</span><b id="closeCounted">'+inr(counted)+'</b></div>'+
-    '<div class="close-line"><span>Ledger cash balance</span><b>'+inr(expected)+'</b></div>'+
+    '<div class="close-line"><span>Ledger cash balance ('+esc(periodLabel)+')</span><b>'+inr(expected)+'</b></div>'+
     '<div class="close-line"><span>Difference</span><b id="closeDiff">'+(saved?(diff===0?"✓ Matched":(diff>0?inr(diff)+" extra":inr(-diff)+" short")):"—")+'</b></div></div>'+
-    '<div class="addrow" style="margin-top:10px"><button class="btn" id="closeDayBtn">'+(saved?"✓ Closed — update count":"Close day ✓")+'</button>'+(saved?'<span class="hint">Closed '+esc(saved.closedAt||"")+'</span>':"")+'</div>';
+    '<div class="addrow" style="margin-top:10px"><button class="btn" id="closeDayBtn">'+(saved?"✓ Closed — update count":"Close day ✓")+'</button>'+(saved?'<button class="btn ghost" id="undoCloseBtn">↩ Undo close</button><span class="hint">Closed '+esc(saved.closedAt||"")+'</span>':"")+'</div>';
   $("dailyClosing").innerHTML=html;
   function recalc(){var c={counts:{},coins:parseFloat($("closeCoins").value)||0};
     Array.prototype.forEach.call(document.querySelectorAll(".denom-in"),function(i){c.counts[i.dataset.denom]=parseInt(i.value)||0;});
@@ -2216,10 +2219,13 @@ function renderDailyClosing(){
     $("closeDiff").textContent=d===0?"✓ Matched":(d>0?inr(d)+" extra":inr(-d)+" short");return c;}
   Array.prototype.forEach.call(document.querySelectorAll(".denom-in"),function(i){i.addEventListener("input",recalc);});
   $("closeCoins").addEventListener("input",recalc);
-  $("closeDayBtn").onclick=function(){var c=recalc();c.expected=expected;c.counted=closingCounted(c);c.diff=c.counted-expected;
+  $("closeDayBtn").onclick=function(){var c=recalc();c.expected=expected;c.period=periodLabel;c.counted=closingCounted(c);c.diff=c.counted-expected;
     c.closedAt=new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});
     state.dailyClosings[today]=c;save();renderDailyClosing();
     toast(c.diff===0?"Day closed ✓ Cash matched":"Day closed · "+(c.diff>0?inr(c.diff)+" extra":inr(-c.diff)+" short"));};
+  if(saved)$("undoCloseBtn").onclick=function(){
+    confirmBox("Undo close?","Remove today's daily closing ("+esc(fmtDate(today))+")? Your entries and cash balance will not change.",function(){
+      delete state.dailyClosings[today];save();renderDailyClosing();toast("Daily closing removed ✓");});};
 }
 function staffSalaryKey(st,y,m){return st.id+":"+y+"-"+String(m).padStart(2,"0");}
 function staffSalaryPaidEntry(st,y,m){var k=staffSalaryKey(st,y,m);return state.entries.filter(function(e){return e.staffSalaryKey===k;})[0]||null;}
