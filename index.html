@@ -83,7 +83,7 @@ main{padding:18px 16px 8px}
 .splash .tag{font-family:"Barlow Condensed",sans-serif;font-size:clamp(24px,6vw,36px);font-weight:700;letter-spacing:.03em}
 .splash .sub{letter-spacing:.28em;color:#9fd8b8;font-size:12px;font-weight:700}
 .saved{text-align:center;color:var(--muted);margin:14px 0 4px;font-size:14px}
-.btn{border:0;border-radius:13px;padding:12px 20px;font-weight:700;background:var(--accent);color:#fff}
+.btn{border:0;border-radius:11px;padding:9px 14px;font-weight:700;font-size:14px;background:var(--accent);color:#fff}
 .btn.redb{background:var(--red)}.btn.ghost{background:#eef3ec;color:var(--ink)}.btn.dark{background:var(--dark)}.btn.block{width:100%}
 .btn:active{transform:scale(.98)}
 .addrow{display:flex;gap:12px;flex-wrap:wrap}
@@ -547,11 +547,10 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
 
   <div class="card"><h2>Google Drive sync</h2>
     <p class="hint">Sign in with your Google account to keep this ledger in a private file in your own Google Drive. Open the app on any mobile, sign in with the same account, and your data comes with you. Changes sync automatically a few seconds after you save.</p>
-    <div class="addrow">
+    <div class="addrow" style="gap:8px">
       <button class="btn" id="driveConnectBtn">Connect Google Drive</button>
       <button class="btn ghost" id="driveSyncBtn">Sync now</button>
       <button class="btn ghost" id="driveDisconnectBtn">Disconnect</button>
-      <button class="btn ghost" id="gmailBackupBtn">✉ Backup to Gmail</button>
     </div>
     <p class="hint" id="driveStatus">Not connected yet.</p>
   </div>
@@ -2521,14 +2520,6 @@ $("driveConnectBtn").onclick=driveConnect;
 $("driveSyncBtn").onclick=function(){if(driveTokenFresh())driveUpload();else if(driveWasConnected())driveReconnectNow();else driveConnect();};
 $("driveDisconnectBtn").onclick=function(){driveDisconnect()};
 function driveDisconnect(){driveToken="";driveTokenExp=0;driveGestureBusy=false;driveGestureFailed=false;driveDisarmGesture();driveClearStoredToken();localStorage.setItem(KEY+".driveConnected","0");localStorage.removeItem(KEY+".driveEmail");try{state.settings.driveConnected=false;state.settings.driveEmail="";localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}driveStatus("Disconnected. Your Drive copy stays in your Google account.");driveBtnLabel();toast("Drive disconnected")}
-$("gmailBackupBtn").onclick=async function(){
-  window.__pinFlowGrace();
-  var file=new File([JSON.stringify(state,null,2)],"champions-arena-backup-"+todayStr()+".json",{type:"application/json"});
-  try{
-    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Champions Arena backup",text:"Turf Ledger backup "+todayStr()});return;}
-  }catch(e){if(e&&e.name==="AbortError")return;}
-  exportBackup();toast("Backup downloaded — attach it in Gmail to mail it to yourself");
-};
 driveBtnLabel();if(driveWasConnected()){driveArmGesture();driveSilentReconnect();}else if(driveToken)driveStatus("Connected to Google Drive — changes sync automatically.");
 else if(!GOOGLE_CLIENT_ID)driveStatus("Ready to connect once the one-time Google sign-in setup is done.");
 
