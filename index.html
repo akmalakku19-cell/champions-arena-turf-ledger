@@ -409,6 +409,14 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
 .bsplash.on .b-load i{animation:none;transform:scaleX(1)}
 .bsplash.out{transform:none;transition:opacity .2s ease}
 }
+
+/* clean centre-plus bottom nav */
+.bottomnav{grid-template-columns:repeat(5,1fr);align-items:end;padding:8px 10px calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));gap:4px}
+.bottomnav button{min-height:52px;border-radius:14px;font-size:12px;letter-spacing:.2px;transition:background .18s,color .18s,transform .12s}
+.bottomnav button:active{transform:scale(.96)}
+.bottomnav .nav-add{min-height:52px;padding:0;background:transparent;box-shadow:none}
+.bottomnav .nav-plus{width:56px;height:56px;margin-top:-26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;line-height:1;color:#fff;background:linear-gradient(135deg,var(--th),var(--th-deep));border:3px solid rgba(6,10,8,.94);box-shadow:0 12px 28px var(--th-glow)}
+.bottomnav .nav-add:active .nav-plus{transform:scale(.94)}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -611,13 +619,12 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
 </section>
 </main>
 
-<button class="fab" id="fab" aria-label="Add entry">＋</button>
-<nav class="bottomnav" id="bottomNav">
+<nav class="bottomnav" id="bottomNav" aria-label="Main">
   <button data-view="home" class="on"><span class="ni">⌂</span>Home</button>
   <button data-view="ledger"><span class="ni">▦</span>Ledger</button>
+  <button class="nav-add" id="navAdd" aria-label="Add entry"><span class="nav-plus">＋</span></button>
   <button data-view="analyst"><span class="ni">▥</span>Analyst</button>
   <button data-view="share"><span class="ni">⤴</span>Share</button>
-  <button data-view="settings"><span class="ni">⚙</span>Settings</button>
 </nav>
 
 <!-- ENTRY SHEET -->
@@ -2284,10 +2291,10 @@ function tryFaceIdUnlock(auto){
 /* ---------- wiring ---------- */
 function switchView(name){
   Array.prototype.forEach.call(document.querySelectorAll(".view"),function(v){v.classList.toggle("on",v.id==="view-"+name);});
-  Array.prototype.forEach.call($("bottomNav").querySelectorAll("button"),function(b){b.classList.toggle("on",b.dataset.view===name);});
+  Array.prototype.forEach.call($("bottomNav").querySelectorAll("button[data-view]"),function(b){b.classList.toggle("on",b.dataset.view===name);});var tg=$("toolSettings");if(tg)tg.classList.toggle("on",name==="settings");
   window.scrollTo({top:0,behavior:"smooth"});
 }
-Array.prototype.forEach.call($("bottomNav").querySelectorAll("button"),function(b){b.onclick=function(){switchView(b.dataset.view);};});
+Array.prototype.forEach.call($("bottomNav").querySelectorAll("button[data-view]"),function(b){b.onclick=function(){switchView(b.dataset.view);};});
 $("toolSettings").onclick=function(){switchView("settings");};
 $("toolExport").onclick=exportBackup;
 $("periodSel").onchange=function(){
@@ -2303,7 +2310,7 @@ $("applyRange").onclick=function(){
 };
 $("calPrev").onclick=function(){calCursor.m--;if(calCursor.m<1){calCursor.m=12;calCursor.y--;}renderCalendar();};
 $("calNext").onclick=function(){calCursor.m++;if(calCursor.m>12){calCursor.m=1;calCursor.y++;}renderCalendar();};
-$("fab").onclick=function(){openEntry("income");};
+$("navAdd").onclick=function(){openEntry("income");};
 $("addIncomeBtn").onclick=function(){openEntry("income");};
 $("addExpenseBtn").onclick=function(){openEntry("expense");};
 $("fCat").addEventListener("change",function(){
