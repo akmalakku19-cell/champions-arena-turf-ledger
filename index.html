@@ -493,6 +493,14 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
 .staff-gstats small{display:flex;align-items:center;justify-content:center;min-height:17px;font-size:7.5px;font-weight:700;letter-spacing:0;line-height:1.15;text-transform:uppercase;color:var(--muted);margin-top:2px;white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .staff-gnote{display:block;color:var(--muted);font-size:11px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .staff-gnote.paid{color:#a7f3d0;font-weight:700}
+.staff-auth{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:14px;background:rgba(16,185,129,.06)}
+.staff-auth h4{margin:0 0 6px;font-size:15px}.staff-auth .auth-status{font-weight:900}
+.staff-auth .auth-status.approved{color:#34d399}.staff-auth .auth-status.pending{color:var(--gold)}
+.staff-auth .auth-status.disabled,.staff-auth .auth-status.rejected{color:#f0766f}
+.auth-pending-box{border:1px solid rgba(217,169,74,.55);border-radius:14px;padding:12px;margin-top:12px;background:rgba(217,169,74,.08)}
+.auth-pending-box h4{margin:0 0 8px}.auth-pending-row{border-top:1px solid var(--line);padding:10px 0}
+.auth-pending-row:first-of-type{border-top:0}.auth-btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.auth-btnrow .btn{flex:1;min-width:105px}
 .staff-gmove{display:flex;justify-content:space-between;padding:0 6px 6px}
 .staff-gmove button{width:32px;height:25px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:16px;line-height:1;cursor:pointer}
 .staff-gmove button:active{transform:scale(.94)}
@@ -1044,12 +1052,16 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
   <div id="staffMain">
     <button class="btn staff-add" id="staffAddBtn">＋ Add staff</button>
     <button class="btn ghost staff-arrange-btn" id="staffArrangeBtn" type="button" aria-pressed="false">✎ Edit</button>
+    <div id="staffAuthPending"></div>
     <div class="staff-form" id="staffForm">
       <h3 id="staffFormTitle">Add staff</h3>
       <label class="fl" for="staffName">Staff name</label>
       <input class="inp" id="staffName" type="text" placeholder="e.g. Staff name" autocomplete="off">
       <label class="fl" for="staffPhone">Phone (optional)</label>
       <input class="inp" id="staffPhone" type="tel" placeholder="Phone number" autocomplete="off">
+      <label class="fl" for="staffUsername">Staff app username (login)</label>
+      <input class="inp" id="staffUsername" type="text" placeholder="Username they signed up with" autocomplete="off" autocapitalize="none">
+      <p class="hint">Staff sign up in the booking app with email + username + password. Put that username here, then approve in the staff card below.</p>
       <label class="fl" for="staffRole">Role (optional)</label>
       <input class="inp" id="staffRole" type="text" placeholder="e.g. Ground staff" autocomplete="off">
       <label class="fl" for="staffSalaryType">Salary type</label>
@@ -1100,6 +1112,7 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
       <p class="hint">Enter hours for the tapped date. Salary = total hours in month × ₹/hour.</p>
     </div>
     <div class="staff-legend" id="staffLegend"><span>✓ Present (1)</span><span>★ Double day (2)</span><span>Tap a date: absent → present → double → absent</span></div>
+    <div class="staff-auth" id="staffAuthBox"></div>
     <div class="staff-actions">
       <button class="btn ghost" id="staffEditBtn">✎ Edit staff</button>
       <button class="btn redb" id="staffDeleteBtn">Delete staff</button>
@@ -3138,7 +3151,7 @@ function normalizeStaffData(s){
   s.staff=s.staff.filter(function(x){return x&&typeof x==="object";});
   s.staff.forEach(function(x){
     var att=(x.attendance&&typeof x.attendance==="object"&&!Array.isArray(x.attendance))?x.attendance:{};
-    x.id=String(x.id||uid());x.name=String(x.name||"").trim();x.phone=String(x.phone||"").trim();x.role=String(x.role||"").trim();var sal=Number(x.dailySalary!=null?x.dailySalary:x.salaryPerDay);x.dailySalary=(isFinite(sal)&&sal>0)?Math.round(sal*100)/100:0;delete x.salaryPerDay;var msal=Number(x.monthlySalary);x.monthlySalary=(isFinite(msal)&&msal>0)?Math.round(msal*100)/100:12000;var hsal=Number(x.hourlyRate);x.hourlyRate=(isFinite(hsal)&&hsal>0)?Math.round(hsal*100)/100:0;x.salaryType=(x.salaryType==="daily"||x.salaryType==="monthly"||x.salaryType==="hourly")?x.salaryType:(x.dailySalary>0?"daily":"monthly");
+    x.id=String(x.id||uid());x.name=String(x.name||"").trim();x.phone=String(x.phone||"").trim();x.role=String(x.role||"").trim();x.username=String(x.username||"").trim().toLowerCase().replace(/\s+/g,"").slice(0,40);var sal=Number(x.dailySalary!=null?x.dailySalary:x.salaryPerDay);x.dailySalary=(isFinite(sal)&&sal>0)?Math.round(sal*100)/100:0;delete x.salaryPerDay;var msal=Number(x.monthlySalary);x.monthlySalary=(isFinite(msal)&&msal>0)?Math.round(msal*100)/100:12000;var hsal=Number(x.hourlyRate);x.hourlyRate=(isFinite(hsal)&&hsal>0)?Math.round(hsal*100)/100:0;x.salaryType=(x.salaryType==="daily"||x.salaryType==="monthly"||x.salaryType==="hourly")?x.salaryType:(x.dailySalary>0?"daily":"monthly");
     var clean={};
     Object.keys(att).forEach(function(k){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!att[k])return;
@@ -3237,6 +3250,128 @@ function staffBookedHours(name,y,m){
   return Math.round(total*100)/100;
 }
 function staffInitial(name){var t=String(name||"?").trim();return esc((t.charAt(0)||"?").toUpperCase());}
+
+/* ---------- staff app accounts (owner approval) ---------- */
+function staffAuthUsers(){normalizeBookingsData(state);return state.authUsers||[];}
+function staffAuthUser(username){
+  username=String(username||"").trim().toLowerCase();if(!username)return null;
+  return staffAuthUsers().filter(function(u){return u.username===username;})[0]||null;
+}
+function staffAuthPost(payload){
+  payload.key=bkSyncKey();
+  return fetch(bkEndpoint(),{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)})
+    .then(function(r){return r.json();});
+}
+function staffOwnerAuth(op,username,extra){
+  var payload={action:"ownerAuth",op:op,username:username};
+  Object.keys(extra||{}).forEach(function(k){payload[k]=extra[k];});
+  return staffAuthPost(payload).then(function(j){
+    if(!j||!j.ok)throw new Error((j&&j.error)||"Account update failed");
+    var authChanged=Array.isArray(j.authUsers)&&JSON.stringify(j.authUsers)!==JSON.stringify(state.authUsers||[]);
+    if(Array.isArray(j.authUsers))state.authUsers=j.authUsers;
+    save();renderStaff();
+    return j;
+  });
+}
+function renderStaffAuthPending(list){
+  var box=$("staffAuthPending");if(!box)return;
+  var pending=staffAuthUsers().filter(function(u){return u.status==="pending";});
+  if(!pending.length){box.innerHTML="";return;}
+  var names=(list||staffSorted()).map(function(st){return st.name;});
+  if(!names.some(function(n){return n.toLowerCase()==="akmal";}))names.unshift("Akmal");
+  box.innerHTML='<div class="auth-pending-box"><h4>🔐 Staff signup approvals ('+pending.length+')</h4>'+
+    pending.map(function(u){
+      var linked=ensureStaff().filter(function(st){return st.username===u.username;})[0];
+      var selName=linked?linked.name:(names.filter(function(n){return n.toLowerCase()===String(u.name||"").toLowerCase();})[0]||names[0]);
+      return '<div class="auth-pending-row"><b>'+esc(u.name||u.username)+'</b> · '+esc(u.email)+
+        '<div class="hint">Username: <b>'+esc(u.username)+'</b>'+(u.createdAt?' · signed up '+esc(bkFmtCreatedAt(u.createdAt)):'')+'</div>'+
+        '<label class="fl">Link to staff card</label><select class="inp" data-auth-link="'+esc(u.username)+'">'+
+        names.map(function(n){return '<option value="'+esc(n)+'"'+(n===selName?" selected":"")+'>'+esc(n)+'</option>';}).join("")+'</select>'+
+        '<div class="auth-btnrow"><button class="btn dark" data-auth-approve="'+esc(u.username)+'">✓ Approve</button>'+
+        '<button class="btn redb" data-auth-reject="'+esc(u.username)+'">Reject</button></div></div>';
+    }).join("")+'</div>';
+  Array.prototype.forEach.call(box.querySelectorAll("[data-auth-approve]"),function(btn){
+    btn.onclick=function(){
+      var username=btn.dataset.authApprove;
+      var sel=box.querySelector('[data-auth-link="'+username+'"]');
+      var staffName=sel?sel.value:"";
+      btn.disabled=true;
+      staffOwnerAuth("approve",username,{staffName:staffName}).then(function(){
+        var st=ensureStaff().filter(function(x){return x.name===staffName;})[0];
+        if(st){st.username=username;save();}
+        toast(username+" approved for "+staffName+" ✓");renderStaff();bkSyncNow(true);
+      }).catch(function(e){btn.disabled=false;toast(e.message);});
+    };
+  });
+  Array.prototype.forEach.call(box.querySelectorAll("[data-auth-reject]"),function(btn){
+    btn.onclick=function(){
+      var username=btn.dataset.authReject;
+      confirmBox("Reject signup?","Reject <b>"+esc(username)+"</b>? They cannot login or sync bookings.",function(){
+        staffOwnerAuth("reject",username,{}).then(function(){toast(username+" rejected");})
+          .catch(function(e){toast(e.message);});
+      });
+    };
+  });
+}
+function renderStaffAuthBox(sel){
+  var box=$("staffAuthBox");if(!box||!sel)return;
+  var u=staffAuthUser(sel.username);
+  var status=u?u.status:(sel.username?"not signed up yet":"no username linked");
+  box.innerHTML='<h4>🔐 Staff app login</h4>'+
+    '<label class="fl" for="staffAuthUsername">Username</label>'+
+    '<input class="inp" id="staffAuthUsername" type="text" autocapitalize="none" autocomplete="off" value="'+esc(sel.username||"")+'" placeholder="Username they signed up with">'+
+    '<div class="hint" style="margin-top:8px">Status: <span class="auth-status '+esc(status)+'">'+esc(status)+'</span>'+
+    (u?(' · '+esc(u.name)+' · '+esc(u.email)+(u.lastLoginAt?' · last login '+esc(bkFmtCreatedAt(u.lastLoginAt)):'')+(u.mustChangePassword?' · temporary password set':'')):'')+'</div>'+
+    '<div class="auth-btnrow"><button class="btn ghost" id="staffAuthSaveUser" type="button">Save username</button>'+
+    (u&&u.status!=="approved"?'<button class="btn dark" id="staffAuthApprove" type="button">✓ Approve</button>':'')+
+    (u&&u.status==="approved"?'<button class="btn redb" id="staffAuthDisable" type="button">Disable login</button>':'')+
+    (u&&u.status==="disabled"?'<button class="btn dark" id="staffAuthEnable" type="button">Enable login</button>':'')+
+    (u&&u.status==="pending"?'<button class="btn redb" id="staffAuthReject" type="button">Reject</button>':'')+
+    '</div>'+
+    (u?('<label class="fl" for="staffAuthTempPw">Reset password — temporary password (only you can reset)</label>'+
+    '<input class="inp" id="staffAuthTempPw" type="text" autocomplete="off" placeholder="Min 8 characters — give this to '+esc(sel.name)+'">'+
+    '<div class="auth-btnrow"><button class="btn ghost" id="staffAuthResetPw" type="button">Set temporary password</button></div>'+
+    '<p class="hint">Old sessions are logged out. Staff must set their own new password after login with the temporary one.</p>'):'');
+  $("staffAuthSaveUser").onclick=function(){
+    var username=$("staffAuthUsername").value.trim().toLowerCase().replace(/\s+/g,"");
+    if(username&&!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)){toast("Username: 3-40 letters, numbers, dot, dash or underscore");return;}
+    var dup=ensureStaff().filter(function(x){return username&&x.username===username&&x.id!==sel.id;})[0];
+    if(dup){toast("Username already linked to "+dup.name);return;}
+    sel.username=username;save();renderStaff();toast("Username saved ✓");bkSyncNow(true);
+  };
+  var approveBtn=$("staffAuthApprove");
+  if(approveBtn)approveBtn.onclick=function(){
+    staffOwnerAuth("approve",sel.username,{staffName:sel.name})
+      .then(function(){toast(sel.username+" approved ✓");bkSyncNow(true);})
+      .catch(function(e){toast(e.message);});
+  };
+  var disableBtn=$("staffAuthDisable");
+  if(disableBtn)disableBtn.onclick=function(){
+    confirmBox("Disable login?","Disable <b>"+esc(sel.username)+"</b>? They will be logged out and cannot sync.",function(){
+      staffOwnerAuth("disable",sel.username,{}).then(function(){toast("Login disabled");}).catch(function(e){toast(e.message);});
+    });
+  };
+  var enableBtn=$("staffAuthEnable");
+  if(enableBtn)enableBtn.onclick=function(){
+    staffOwnerAuth("enable",sel.username,{}).then(function(){toast("Login enabled ✓");}).catch(function(e){toast(e.message);});
+  };
+  var rejectBtn=$("staffAuthReject");
+  if(rejectBtn)rejectBtn.onclick=function(){
+    confirmBox("Reject signup?","Reject <b>"+esc(sel.username)+"</b>?",function(){
+      staffOwnerAuth("reject",sel.username,{}).then(function(){toast("Signup rejected");}).catch(function(e){toast(e.message);});
+    });
+  };
+  var resetBtn=$("staffAuthResetPw");
+  if(resetBtn)resetBtn.onclick=function(){
+    var pw=$("staffAuthTempPw").value;
+    if(!pw||pw.length<8){toast("Temporary password must be at least 8 characters");$("staffAuthTempPw").focus();return;}
+    confirmBox("Reset password?","Set this temporary password for <b>"+esc(sel.username)+"</b>? Their old password and sessions stop working.",function(){
+      staffOwnerAuth("resetPassword",sel.username,{password:pw})
+        .then(function(){toast("Temporary password set — give it to "+sel.name);})
+        .catch(function(e){toast(e.message);});
+    });
+  };
+}
 function renderStaff(){
   ensureStaff();
   var label=staffMonthLabel();
@@ -3256,6 +3391,7 @@ function renderStaff(){
     ?"Arrange mode: drag ⠿ (or long-press a box) to move it · ‹ › moves a box · tap ✓ Done when finished"
     :"Tap a box for details & pay · tap ✎ Edit to arrange staff order";
   $("staffList").classList.toggle("arranging",staffArrangeMode);
+  renderStaffAuthPending(list);
   if(!list.length){
     $("staffList").innerHTML='<div class="staff-empty">No staff added yet.<br>Tap <b>＋ Add staff</b> to add the first staff member.</div>';
   }else{
@@ -3266,8 +3402,10 @@ function renderStaff(){
       var booked=staffHoursText(staffBookedHours(st.name,staffCursor.y,staffCursor.m));
       var paidE=staffSalaryPaidEntry(st,staffCursor.y,staffCursor.m),due=Math.round(staffMonthSalary(st,staffCursor.y,staffCursor.m));
       var paidAmt=paidE?Math.round((+paidE.cash||0)+(+paidE.bank||0)):0;
-      var note=paidE?'<span class="staff-gnote paid">✓ Salary paid</span>'
-        :(dbl?'<span class="staff-gnote">★ '+dbl+' double day'+(dbl===1?"":"s")+'</span>':'');
+      var authU=staffAuthUser(st.username);
+      var authNote=st.username?('<span class="staff-gnote">🔐 '+esc(st.username)+' · '+(authU?esc(authU.status):"not signed up")+'</span>'):'<span class="staff-gnote">🔐 no username linked</span>';
+      var note=(paidE?'<span class="staff-gnote paid">✓ Salary paid</span>'
+        :(dbl?'<span class="staff-gnote">★ '+dbl+' double day'+(dbl===1?"":"s")+'</span>':''))+authNote;
       return '<div class="staff-gcard" data-staff-card="'+esc(st.id)+'">'+
         '<button type="button" class="staff-gmain" data-staff-id="'+esc(st.id)+'" aria-label="Open '+esc(st.name)+' details and salary pay">'+
         '<span class="staff-gtop"><span class="avatar">'+staffInitial(st.name)+'</span>'+
@@ -3345,6 +3483,7 @@ function renderStaff(){
   $("staffTotal").innerHTML=totalLine+salaryHtml+'<div class="staff-payrow">'+staffPayInputsHtml('id="staffDetailPayCash"','id="staffDetailPayBank"',Math.round(staffMonthSalary(sel,staffCursor.y,staffCursor.m)),paidSel)+'<button class="paytick'+(paidSel?" paid":"")+'" id="staffDetailPayBtn">'+(paidSel?"✓ Salary paid "+inr((+paidSel.cash||0)+(+paidSel.bank||0)):"Pay salary ✓")+'</button></div>';
   bindStaffPayAutoFill($("staffDetailPayCash"),$("staffDetailPayBank"),Math.round(staffMonthSalary(sel,staffCursor.y,staffCursor.m)));
   $("staffDetailPayBtn").onclick=function(){payStaffSalary(sel,staffCursor.y,staffCursor.m,$("staffDetailPayCash").value,$("staffDetailPayBank").value);};
+  renderStaffAuthBox(sel);
   var monthPrefix=staffCursor.y+"-"+String(staffCursor.m).padStart(2,"0")+"-";
   if(!selHourly||!staffHoursDate||staffHoursDate.indexOf(monthPrefix)!==0)staffHoursDate=null;
   var first=new Date(staffCursor.y,staffCursor.m-1,1),dim=new Date(staffCursor.y,staffCursor.m,0).getDate(),today=todayStr();
@@ -3479,6 +3618,7 @@ function showStaffForm(st){
   $("staffSaveBtn").textContent=st?"Save changes":"Save staff";
   $("staffName").value=st?st.name:"";
   $("staffPhone").value=st?st.phone:"";
+  $("staffUsername").value=st?(st.username||""):"";
   $("staffRole").value=st?st.role:"";
   $("staffSalaryType").value=st?staffSalaryType(st):"monthly";
   $("staffMonthlySalary").value=st?staffMonthlySalary(st):12000;
@@ -3498,6 +3638,7 @@ function openStaffRegister(){
   var p=todayStr().split("-");staffCursor={y:+p[0],m:+p[1]};
   staffSelectedId=null;staffHoursDate=null;staffArrangeMode=false;hideStaffForm();
   renderStaff();
+  bkSyncNow(true);
   $("staffWrap").classList.add("on");
   var tb=$("toolStaff");if(tb)tb.classList.add("on");
 }
@@ -3526,6 +3667,10 @@ $("staffSaveBtn").onclick=function(){
   var name=$("staffName").value.trim().replace(/\s+/g," ");
   if(!name){toast("Enter staff name");$("staffName").focus();return;}
   var phone=$("staffPhone").value.trim(),role=$("staffRole").value.trim();
+  var username=$("staffUsername").value.trim().toLowerCase().replace(/\s+/g,"");
+  if(username&&!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)){toast("Username: 3-40 letters, numbers, dot, dash or underscore");$("staffUsername").focus();return;}
+  var dupUser=ensureStaff().filter(function(x){return username&&x.username===username&&x.id!==staffEditingId;})[0];
+  if(dupUser){toast("Username already linked to "+dupUser.name);$("staffUsername").focus();return;}
   var salaryType=($("staffSalaryType").value==="daily"||$("staffSalaryType").value==="hourly")?$("staffSalaryType").value:"monthly";
   var monthlyRaw=$("staffMonthlySalary").value.trim(),monthlySalary=monthlyRaw===""?12000:Number(monthlyRaw);
   if(!isFinite(monthlySalary)||monthlySalary<=0){toast("Enter a valid monthly salary");$("staffMonthlySalary").focus();return;}
@@ -3538,14 +3683,14 @@ $("staffSaveBtn").onclick=function(){
   hourlyRate=Math.round(hourlyRate*100)/100;
   if(staffEditingId){
     var cur=staffById(staffEditingId);
-    if(cur){cur.name=name;cur.phone=phone;cur.role=role;cur.salaryType=salaryType;cur.monthlySalary=monthlySalary;cur.dailySalary=dailySalary;cur.hourlyRate=hourlyRate;staffSelectedId=cur.id;normalizeStaffData(state);}
+    if(cur){cur.name=name;cur.phone=phone;cur.role=role;cur.username=username;cur.salaryType=salaryType;cur.monthlySalary=monthlySalary;cur.dailySalary=dailySalary;cur.hourlyRate=hourlyRate;staffSelectedId=cur.id;normalizeStaffData(state);}
     toast("Staff updated ✓");
   }else{
-    var st={id:uid(),name:name,phone:phone,role:role,salaryType:salaryType,monthlySalary:monthlySalary,dailySalary:dailySalary,hourlyRate:hourlyRate,attendance:{},order:staffNextOrder()};
+    var st={id:uid(),name:name,phone:phone,role:role,username:username,salaryType:salaryType,monthlySalary:monthlySalary,dailySalary:dailySalary,hourlyRate:hourlyRate,attendance:{},order:staffNextOrder()};
     ensureStaff().push(st);staffSelectedId=st.id;
     toast("Staff added ✓");
   }
-  hideStaffForm();save();renderStaff();
+  hideStaffForm();save();renderStaff();bkSyncNow(true);
 };
 $("staffHoursSave").onclick=function(){
   var cur=staffById(staffSelectedId);if(!cur||staffSalaryType(cur)!=="hourly"||!staffHoursDate)return;
@@ -3593,7 +3738,14 @@ function bkCleanStaffNames(list){
 }
 function bkStaffNames(){
   var names=bkCleanStaffNames(ensureStaff());
-  return names.length?names:BK_FALLBACK_STAFF.slice();
+  if(!names.length)names=BK_FALLBACK_STAFF.slice();
+  if(!names.some(function(n){return n.toLowerCase()==="akmal";}))names.unshift("Akmal");
+  return names;
+}
+function bkStaffAuthLinks(){
+  return ensureStaff().filter(function(st){return st.username;}).map(function(st){
+    return {username:st.username,staffName:st.name};
+  });
 }
 function bkPeople(){return ["Abdul"].concat(bkStaffNames());}
 function bkCleanBookedBy(v){
@@ -3657,6 +3809,12 @@ function normalizeBookingsData(s){
   if(!s.settings)s.settings={};
   if(typeof s.settings.bookingSyncUrl!=="string")s.settings.bookingSyncUrl="";
   if(typeof s.settings.bookingSyncKey!=="string")s.settings.bookingSyncKey="";
+  if(!Array.isArray(s.authUsers))s.authUsers=[];
+  s.authUsers=s.authUsers.filter(function(u){return u&&u.username;}).map(function(u){
+    return {username:String(u.username).toLowerCase(),email:String(u.email||""),name:String(u.name||""),
+      status:String(u.status||"pending"),linkedStaffName:String(u.linkedStaffName||""),
+      createdAt:Number(u.createdAt)||0,lastLoginAt:Number(u.lastLoginAt)||0,mustChangePassword:!!u.mustChangePassword};
+  });
   if(typeof bkNormalizeBookingNotes==="function")bkNormalizeBookingNotes(s);
   else if(!Array.isArray(s.bookingNotes))s.bookingNotes=[];
   return s;
@@ -3849,15 +4007,18 @@ function bkSyncNow(silent){
   if(bkSyncBusy){bkSyncPending=true;return Promise.resolve(false);}
   bkSyncBusy=true;bkSyncStatus("Syncing bookings…");
   return fetch(url,{method:"POST",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},
-    body:JSON.stringify({action:"sync",role:"owner",key:bkSyncKey(),bookings:ensureBookings(),notes:ensureBookingNotes(),staffNames:bkStaffNames(),staffUpdatedAt:Date.now()})})
+    body:JSON.stringify({action:"sync",role:"owner",key:bkSyncKey(),bookings:ensureBookings(),notes:ensureBookingNotes(),staffNames:bkStaffNames(),staffAuthLinks:bkStaffAuthLinks(),staffUpdatedAt:Date.now()})})
   .then(function(r){return r.json();})
   .then(function(j){
     bkSyncBusy=false;
     if(!j||!j.ok)throw new Error((j&&j.error)||"Sync failed");
+    var authChanged=Array.isArray(j.authUsers)&&JSON.stringify(j.authUsers)!==JSON.stringify(state.authUsers||[]);
+    if(Array.isArray(j.authUsers))state.authUsers=j.authUsers;
     var changed=bkMerge(j.bookings||[]);
     var notesChanged=bkMergeNotes(j.notes||[]);
     if(changed||notesChanged){bkApplyingRemote=true;save();bkApplyingRemote=false;renderBookings();}
     bkRenderNotesBadge();
+    if(authChanged&&typeof renderStaff==="function"&&$("staffWrap")&&$("staffWrap").classList.contains("on")&&document.activeElement&&document.activeElement.id!=="staffAuthTempPw"&&document.activeElement.id!=="staffAuthUsername")renderStaff();
     bkSyncStatus("Bookings synced ✓ "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}));
     if(!silent)toast("Bookings synced ✓");
     if(bkSyncPending){bkSyncPending=false;bkSyncNow(true);}
