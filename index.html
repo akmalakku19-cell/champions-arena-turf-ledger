@@ -606,6 +606,37 @@ html[data-mode="light"] .note-method-tag.cash{color:#8a6a14}html[data-mode="ligh
 #bkSaveBtn{background:linear-gradient(135deg,var(--th),var(--th-deep));color:#fff;border-color:transparent}
 html[data-mode="light"] .bk-row,html[data-mode="light"] .bk-sum{background:#fff}
 html[data-mode="light"] .bk-warn{color:#8c2b24;background:#fdeceb}
+/* Booking alignment + timetable */
+#bookingWrap .sheet{padding:18px 14px calc(18px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow-x:hidden}
+#bookingWrap .bk-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+#bookingWrap .bk-sum{min-width:0;box-sizing:border-box}
+#bookingWrap .bk-datebar input{min-width:0;width:100%}
+#bookingWrap .bk-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+#bookingWrap .bk-grid>div{min-width:0}
+#bookingWrap .inp{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+#bookingWrap input[type="time"],#bookingWrap input[type="date"]{-webkit-appearance:none;appearance:none;min-width:0;padding-left:8px;padding-right:8px;text-align:center}
+.bk-table{margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:linear-gradient(160deg,var(--panel2),var(--panel))}
+.bk-table-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:800;font-size:13px}
+.bk-legend{margin-left:auto;display:flex;gap:10px;font-size:11px;color:var(--muted);font-weight:700}
+.bk-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.bk-dot.free{background:#34d399}.bk-dot.booked{background:#f0766f}
+.bk-slot{display:grid;grid-template-columns:104px 62px minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px;min-height:36px;box-sizing:border-box}
+.bk-slot:last-child{border-bottom:none}
+.bk-slot .t{font-weight:800;white-space:nowrap}
+.bk-slot .st{font-weight:800;font-size:11px;text-align:center;padding:3px 0;border-radius:999px}
+.bk-slot.free .st{color:#34d399;border:1px solid rgba(52,211,153,.55);background:rgba(16,185,129,.12)}
+.bk-slot.booked{background:rgba(240,118,111,.07)}
+.bk-slot.booked .st{color:#ffb4ae;border:1px solid rgba(240,118,111,.6);background:rgba(224,82,77,.14)}
+.bk-slot .who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.bk-slot .who b{color:var(--ink)}
+.bk-slot .bk-call{width:30px;height:30px;font-size:14px}
+.bk-slot.free{cursor:pointer}
+html[data-mode="light"] .bk-table{background:#fff}
+html[data-mode="light"] .bk-slot{border-bottom-color:rgba(20,60,40,.08)}
+html[data-mode="light"] .bk-slot.free .st{color:#0a7a55}
+html[data-mode="light"] .bk-slot.booked .st{color:#b3402e}
+@media(max-width:380px){.bk-slot{grid-template-columns:92px 56px minmax(0,1fr) auto;gap:6px;padding:7px 8px}}
+
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -965,6 +996,7 @@ html[data-mode="light"] .bk-warn{color:#8c2b24;background:#fdeceb}
       <button class="btn dark" id="bkSaveBtn">Save booking</button>
     </div>
   </div>
+  <div class="bk-table" id="bkTable" aria-label="Booking timetable"></div>
   <div class="bk-list" id="bkList"></div>
   <p class="hint" id="bkSyncStatus" style="margin-top:14px"></p>
   <div class="addrow"><button class="btn ghost" id="bkSyncBtn">↻ Sync bookings now</button></div>
@@ -3190,6 +3222,34 @@ function bkScheduleSync(){
 window.__bookingScheduleSync=bkScheduleSync;
 function bkSelectedDate(){return $("bkDate").value||todayStr();}
 function bkShiftDate(ds,days){var p=ds.split("-");var d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]+days));return d.toISOString().slice(0,10);}
+
+function bkSlotLabel(h){function f(x){x=((x%24)+24)%24;var ap=x>=12?"PM":"AM";return (x%12||12)+" "+ap;}return f(h)+"–"+f(h+1);}
+function bkRenderTable(date,all){
+  var el=$("bkTable");if(!el)return;
+  var p=date.split("-");var base=Date.UTC(+p[0],+p[1]-1,+p[2])/60000;
+  var active=all.filter(function(b){return b.status!=="cancelled";});
+  var rows="";
+  for(var h=6;h<27;h++){
+    var s=base+h*60,e=s+60;
+    var hit=null;
+    for(var i=0;i<active.length;i++){var a=bkAbs(active[i]);if(s<a[1]&&a[0]<e){hit=active[i];break;}}
+    if(hit){
+      rows+='<div class="bk-slot booked"><span class="t">'+bkSlotLabel(h)+'</span><span class="st">Booked</span><span class="who"><b>'+esc(hit.customer)+'</b> · '+esc(hit.sport)+'</span>'+bkCallLink(hit)+'</div>';
+    }else{
+      var start=String(h%24).padStart(2,"0")+":00";
+      rows+='<div class="bk-slot free" data-bk-slot="'+start+'" title="Tap to add booking at this time"><span class="t">'+bkSlotLabel(h)+'</span><span class="st">Free</span><span class="who">Tap to book</span><span></span></div>';
+    }
+  }
+  el.innerHTML='<div class="bk-table-head">🗓 Timetable · '+esc(fmtDate(date))+'<span class="bk-legend"><span><span class="bk-dot free"></span>Free</span><span><span class="bk-dot booked"></span>Booked</span></span></div>'+rows;
+  Array.prototype.forEach.call(el.querySelectorAll("[data-bk-slot]"),function(row){
+    row.onclick=function(){
+      showBkForm(null);
+      var st=row.dataset.bkSlot;var eh=(bkMins(st)/60+1)%24;
+      $("bkStart").value=st;$("bkEnd").value=String(eh).padStart(2,"0")+":00";bkUpdateHint();
+      $("bkForm").scrollIntoView({behavior:"smooth",block:"start"});
+    };
+  });
+}
 function renderBookings(){
   bkRenderBookedByOptions($("bkBookedBy")?$("bkBookedBy").value:"Abdul");
   var date=bkSelectedDate();
@@ -3210,8 +3270,9 @@ function renderBookings(){
     '<div class="bk-summary">'+sums.map(function(s){
       return '<div class="bk-sum"><b>'+bkFmtHours(s.hours)+'</b><span>'+esc(s.name)+' · '+s.count+' booking'+(s.count===1?"":"s")+'</span></div>';
     }).join("")+'</div>';
+  bkRenderTable(date,all);
   if(!day.length){
-    $("bkList").innerHTML='<div class="staff-empty">No bookings on '+esc(fmtDate(date))+'.<br>Tap <b>＋ Add booking</b>.</div>';
+    $("bkList").innerHTML='<div class="staff-empty">No bookings on '+esc(fmtDate(date))+'.<br>Tap <b>＋ Add booking</b> or a green Free slot above.</div>';
   }else{
     $("bkList").innerHTML=day.map(function(b){
       return '<div class="bk-row'+(b.status==="cancelled"?" cancelled":"")+'">'+
