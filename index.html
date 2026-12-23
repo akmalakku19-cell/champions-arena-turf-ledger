@@ -133,7 +133,8 @@ label.fl{display:block;font-weight:600;color:#4c5b50;margin:12px 0 7px}
 .chip button{border:0;background:#fff;width:28px;height:28px;min-height:28px;border-radius:50%}
 .inline-form{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}.inline-form .inp{flex:1;min-width:130px;width:auto}
 .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(110px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:var(--dark);color:#fff;padding:13px 20px;border-radius:99px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:90;max-width:92vw;text-align:center}
-.toast.on{opacity:1;transform:translateX(-50%)}
+.toast.on{opacity:1;transform:translateX(-50%);pointer-events:none}
+#confirmWrap{z-index:95}
 .lock{position:fixed;inset:0;background:var(--dark);z-index:100;display:none;place-items:center;color:#fff;text-align:center;padding:24px}
 .lock.on{display:grid}
 .lock .logo{width:84px;height:84px;margin:auto}
@@ -2759,7 +2760,8 @@ function renderSettings(){
   renderFaceIdSettings();
   $("lastBackup").textContent=state.settings.lastBackup?("Last backup exported: "+state.settings.lastBackup):"No backup exported yet — export one and keep it safe.";
   normalizeAccent();
-  Array.prototype.forEach.call(document.querySelectorAll("[data-mode]"),function(b){
+  document.documentElement.onclick=null; /* never let theme handler sit on <html> (it carries data-mode) */
+  Array.prototype.forEach.call($("modeRow").querySelectorAll("button[data-mode]"),function(b){
     b.classList.toggle("on",state.settings.mode===b.dataset.mode);
     b.onclick=function(){state.settings.mode=b.dataset.mode;applyAccent();save();renderAll();
       toast(b.dataset.mode==="light"?"Light theme ✓":"Dark theme ✓");};});
@@ -2767,7 +2769,7 @@ function renderSettings(){
     var on=state.settings.accent===a[0];
     return '<button class="accent-choice'+(on?" on":"")+'" data-accent="'+a[0]+'" aria-label="'+a[1]+' theme" aria-pressed="'+on+'"><span class="accent-dot" style="background:'+a[2]+'"></span><span>'+a[1]+'</span></button>';
   }).join("");
-  Array.prototype.forEach.call(document.querySelectorAll("[data-accent]"),function(b){b.onclick=function(){
+  Array.prototype.forEach.call($("accentRow").querySelectorAll("button[data-accent]"),function(b){b.onclick=function(){
     state.settings.accent=b.dataset.accent;applyAccent();save();renderAll();
     toast(b.dataset.accent==="lightblue"?"Light Blue theme ✓":"Green theme ✓");};});
 }
