@@ -1051,6 +1051,7 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
   </div>
 
   <div class="card"><h2>Categories</h2>
+    <p class="hint">Tap ✎ to rename (old entries update automatically). ✕ deletes only if the category is not used.</p>
     <p class="hint"><b>Income</b></p><div class="chips" id="incCats"></div>
     <div class="inline-form"><input class="inp" id="newIncCat" placeholder="New income category"><button class="btn ghost" id="addIncCat">Add</button></div>
     <p class="hint" style="margin-top:16px"><b>Expense</b></p><div class="chips" id="expCats"></div>
@@ -2928,17 +2929,39 @@ function renderShare(t,r){
   $("summaryPreview").textContent=summaryText(r||selectedRange());
 }
 var ACCENTS=[["green","Green","linear-gradient(135deg,#34d399,#0a7a55)"],["lightblue","Light Blue","linear-gradient(135deg,#7dd3fc,#0284c7)"]];
+var editingCat=null; /* {type,old} while renaming a category in Settings */
+function catUseCount(type,cat){
+  var n=state.entries.filter(function(e){return e.type===type&&e.category===cat;}).length;
+  if(type==="expense")n+=state.bills.filter(function(b){return b.category===cat;}).length;
+  return n;
+}
 function renderSettings(){
   function chips(el,cats,type){
     el.innerHTML=cats.map(function(c){
-      return '<span class="chip">'+esc(c)+'<button data-cat-del="'+type+'" data-cat="'+esc(c)+'" aria-label="Remove '+esc(c)+'">✕</button></span>';
+      var used=catUseCount(type,c);
+      return '<span class="chip">'+esc(c)+(used?' <small class="muted">('+used+')</small>':"")+
+        '<button data-cat-edit="'+type+'" data-cat="'+esc(c)+'" aria-label="Rename '+esc(c)+'" title="Rename">✎</button>'+
+        '<button data-cat-del="'+type+'" data-cat="'+esc(c)+'" aria-label="Delete '+esc(c)+'" title="Delete">✕</button></span>';
     }).join("");
   }
   chips($("incCats"),state.cats.income,"income");chips($("expCats"),state.cats.expense,"expense");
+  $("addIncCat").textContent=(editingCat&&editingCat.type==="income")?"Save rename":"Add";
+  $("addExpCat").textContent=(editingCat&&editingCat.type==="expense")?"Save rename":"Add";
+  Array.prototype.forEach.call(document.querySelectorAll("[data-cat-edit]"),function(b){b.onclick=function(){
+    var type=b.dataset.catEdit,cat=b.dataset.cat;
+    editingCat={type:type,old:cat};
+    var inp=$(type==="income"?"newIncCat":"newExpCat");
+    inp.value=cat;renderSettings();inp.focus();inp.select();
+    toast("Rename \u201C"+cat+"\u201D, then tap Save rename");};});
   Array.prototype.forEach.call(document.querySelectorAll("[data-cat-del]"),function(b){b.onclick=function(){
     var type=b.dataset.catDel,cat=b.dataset.cat;
     if(state.cats[type].length<=1){toast("Keep at least one category");return;}
-    state.cats[type]=state.cats[type].filter(function(c){return c!==cat;});save();renderAll();};});
+    var used=catUseCount(type,cat);
+    if(used){toast("Cannot delete \u201C"+cat+"\u201D \u2014 used in "+used+" entr"+(used===1?"y":"ies")+". Rename it instead.");return;}
+    confirmBox("Delete category?",esc(cat)+" is not used in any entry. Delete it?",function(){
+      state.cats[type]=state.cats[type].filter(function(c){return c!==cat;});
+      if(editingCat&&editingCat.type===type&&editingCat.old===cat){editingCat=null;$(type==="income"?"newIncCat":"newExpCat").value="";}
+      save();renderAll();toast("Category deleted \u2713");});};});
   $("billCat").innerHTML=state.cats.expense.map(function(c){return "<option>"+esc(c)+"</option>";}).join("");
   var today=todayStr();
   $("billList").innerHTML=state.bills.length?state.bills.slice().sort(function(a,b){return a.due.localeCompare(b.due);}).map(function(b){
@@ -4697,7 +4720,20 @@ $("reportShareBtn").onclick=function(){shareReportPdf(false);};
 $("reportWhatsBtn").onclick=function(){shareReportPdf(true);};
 $("reportCsvBtn").onclick=function(){var r=(reportPreviewData&&reportPreviewData.range)||reportRange();download(reportFileName(r,"csv"),new Blob(["\ufeff"+csvText(r)],{type:"text/csv"}));toast("CSV downloaded ✓");};
 function addCat(type,inputId){
-  var v=$(inputId).value.trim().replace(/\s+/g," ");if(!v)return;
+  var v=$(inputId).value.trim().replace(/\s+/g," ");
+  if(editingCat&&editingCat.type===type){
+    var old=editingCat.old;
+    if(!v){toast("Type the new category name");return;}
+    if(v===old){editingCat=null;$(inputId).value="";renderSettings();toast("Name unchanged");return;}
+    if(state.cats[type].filter(function(c){return c!==old&&c.toLowerCase()===v.toLowerCase();}).length){toast("Category already exists");return;}
+    state.cats[type]=state.cats[type].map(function(c){return c===old?v:c;});
+    var updated=0;
+    state.entries.forEach(function(e){if(e.type===type&&e.category===old){e.category=v;updated++;}});
+    if(type==="expense")state.bills.forEach(function(b){if(b.category===old)b.category=v;});
+    editingCat=null;$(inputId).value="";save();renderAll();
+    toast("Renamed \u2713"+(updated?" \u00B7 "+updated+" entr"+(updated===1?"y":"ies")+" updated":""));return;
+  }
+  if(!v)return;
   if(state.cats[type].filter(function(c){return c.toLowerCase()===v.toLowerCase();}).length){toast("Category already exists");return;}
   state.cats[type].push(v);$(inputId).value="";save();renderAll();toast("Category added ✓");
 }
