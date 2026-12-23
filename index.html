@@ -594,7 +594,9 @@ html[data-mode="light"] .note-method-tag.cash{color:#8a6a14}html[data-mode="ligh
 .bk-list{display:flex;flex-direction:column;gap:9px;margin-top:12px}
 .bk-row{border:1px solid var(--line);border-radius:13px;padding:11px 12px;background:linear-gradient(160deg,var(--panel2),var(--panel))}
 .bk-row.cancelled{opacity:.55}
-.bk-row .bk-top{display:flex;justify-content:space-between;gap:10px;font-weight:800}
+.bk-row .bk-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:800}
+.bk-call{flex:none;width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:18px;border:1px solid var(--th-line,rgba(52,211,153,.5));background:var(--th-soft,rgba(16,185,129,.14))}
+.bk-call:active{transform:scale(.94)}
 .bk-meta{color:var(--muted);font-size:12px;margin-top:4px;line-height:1.55;overflow-wrap:anywhere}
 .bk-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
 .bk-actions .btn{min-height:30px;padding:4px 10px;font-size:12px}
@@ -3111,6 +3113,8 @@ function bkMins(t){var p=String(t).split(":");return (+p[0])*60+(+p[1]||0);}
 function bkHours(b){var d=bkMins(b.end)-bkMins(b.start);if(d<=0)d+=1440;return Math.round(d/60*100)/100;}
 function bkFmtHours(h){return (Math.round(h*100)/100).toString().replace(/\.0+$/,"").replace(/(\.\d)0$/,"$1")+" hr";}
 function bkFmtTime(t){var m=bkMins(t),h=Math.floor(m/60)%24,mm=m%60,ap=h>=12?"PM":"AM",h12=h%12||12;return h12+":"+String(mm).padStart(2,"0")+" "+ap;}
+function bkTelHref(phone){var p=String(phone||"").trim();var digits=p.replace(/\D/g,"");if(!digits)return "";return "tel:"+(p.charAt(0)==="+"?"+":"")+digits;}
+function bkCallLink(b){var href=bkTelHref(b.phone);if(!href)return "";return '<a class="bk-call" href="'+href+'" aria-label="Call '+esc(b.customer)+'" title="Call '+esc(b.customer)+'">📞</a>';}
 function bkAbs(b){var p=b.date.split("-");var base=Date.UTC(+p[0],+p[1]-1,+p[2])/60000;var s=base+bkMins(b.start);var e=base+bkMins(b.end);if(e<=s)e+=1440;return[s,e];}
 function bkConflicts(candidate,excludeId){
   var c=bkAbs(candidate);
@@ -3185,7 +3189,7 @@ function renderBookings(){
   }else{
     $("bkList").innerHTML=day.map(function(b){
       return '<div class="bk-row'+(b.status==="cancelled"?" cancelled":"")+'">'+
-        '<div class="bk-top"><span>'+(b.sport==="Cricket"?"🏏":"⚽")+' '+esc(b.customer)+'</span><span>'+bkFmtTime(b.start)+' – '+bkFmtTime(b.end)+'</span></div>'+
+        '<div class="bk-top"><span style="flex:1;min-width:0">'+(b.sport==="Cricket"?"🏏":"⚽")+' '+esc(b.customer)+'</span><span>'+bkFmtTime(b.start)+' – '+bkFmtTime(b.end)+'</span>'+bkCallLink(b)+'</div>'+
         '<div class="bk-meta">'+esc(b.sport)+' · '+bkFmtHours(b.hours)+' · Booked by <b>'+esc(b.bookedBy)+'</b>'+
         (b.phone?' · 📞 '+esc(b.phone):'')+(b.advance>0?' · Advance '+inr(b.advance):'')+
         (b.status==="cancelled"?' · <b>Cancelled</b>':'')+'</div>'+
