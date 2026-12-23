@@ -631,6 +631,8 @@ html[data-mode="light"] .bk-warn{color:#8c2b24;background:#fdeceb}
 .bk-slot .who b{color:var(--ink)}
 .bk-slot .bk-call{width:30px;height:30px;font-size:14px}
 .bk-slot.free{cursor:pointer}
+.bk-night{padding:8px 12px;font-weight:800;font-size:12px;color:#b8860b;background:rgba(245,200,107,.10);border-bottom:1px solid rgba(255,255,255,.06)}
+.bk-table-sub{flex-basis:100%;font-weight:600;font-size:11px;color:var(--muted)}
 html[data-mode="light"] .bk-table{background:#fff}
 html[data-mode="light"] .bk-slot{border-bottom-color:rgba(20,60,40,.08)}
 html[data-mode="light"] .bk-slot.free .st{color:#0a7a55}
@@ -3170,6 +3172,10 @@ function bkFmtTime(t){var m=bkMins(t),h=Math.floor(m/60)%24,mm=m%60,ap=h>=12?"PM
 function bkTelHref(phone){var p=String(phone||"").trim();var digits=p.replace(/\D/g,"");if(!digits)return "";return "tel:"+(p.charAt(0)==="+"?"+":"")+digits;}
 function bkCallLink(b){var href=bkTelHref(b.phone);if(!href)return "";return '<a class="bk-call" href="'+href+'" aria-label="Call '+esc(b.customer)+'" title="Call '+esc(b.customer)+'">📞</a>';}
 function bkAbs(b){var p=b.date.split("-");var base=Date.UTC(+p[0],+p[1]-1,+p[2])/60000;var s=base+bkMins(b.start);var e=base+bkMins(b.end);if(e<=s)e+=1440;return[s,e];}
+/* Booking day: 12 AM on the booking date to 12 AM next day; a night booking may continue to 6 AM next morning (e.g. 11 PM-6 AM = 7 hr, same booking date). After 6 AM a fresh booking on the next date is required. */
+function bkEndAbsMins(b){var s=bkMins(b.start),e=bkMins(b.end);return e<=s?e+1440:e;}
+function bkValidate(b){if(bkEndAbsMins(b)>1800)return "Booking can go only till 6:00 AM next morning. Book till 6 AM, then make a fresh booking from 6 AM on the next date.";return "";}
+function bkIsNight(b){return bkMins(b.end)<=bkMins(b.start);}
 function bkConflicts(candidate,excludeId){
   var c=bkAbs(candidate);
   return ensureBookings().filter(function(b){
@@ -3229,7 +3235,8 @@ function bkRenderTable(date,all){
   var p=date.split("-");var base=Date.UTC(+p[0],+p[1]-1,+p[2])/60000;
   var active=all.filter(function(b){return b.status!=="cancelled";});
   var rows="";
-  for(var h=6;h<27;h++){
+  for(var h=0;h<30;h++){
+    if(h===24)rows+='<div class="bk-night">🌙 Night continuation · 12 AM–6 AM next morning · same booking date ('+esc(fmtDate(date))+')</div>';
     var s=base+h*60,e=s+60;
     var hit=null;
     for(var i=0;i<active.length;i++){var a=bkAbs(active[i]);if(s<a[1]&&a[0]<e){hit=active[i];break;}}
@@ -3237,12 +3244,13 @@ function bkRenderTable(date,all){
       rows+='<div class="bk-slot booked"><span class="t">'+bkSlotLabel(h)+'</span><span class="st">Booked</span><span class="who"><b>'+esc(hit.customer)+'</b> · '+esc(hit.sport)+'</span>'+bkCallLink(hit)+'</div>';
     }else{
       var start=String(h%24).padStart(2,"0")+":00";
-      rows+='<div class="bk-slot free" data-bk-slot="'+start+'" title="Tap to add booking at this time"><span class="t">'+bkSlotLabel(h)+'</span><span class="st">Free</span><span class="who">Tap to book</span><span></span></div>';
+      rows+='<div class="bk-slot free" data-bk-slot="'+start+'" data-bk-next="'+(h>=24?1:0)+'" title="Tap to add booking at this time"><span class="t">'+bkSlotLabel(h)+'</span><span class="st">Free</span><span class="who">'+(h>=24?"Tap to book next morning":"Tap to book")+'</span><span></span></div>';
     }
   }
-  el.innerHTML='<div class="bk-table-head">🗓 Timetable · '+esc(fmtDate(date))+'<span class="bk-legend"><span><span class="bk-dot free"></span>Free</span><span><span class="bk-dot booked"></span>Booked</span></span></div>'+rows;
+  el.innerHTML='<div class="bk-table-head">🗓 Timetable · '+esc(fmtDate(date))+'<span class="bk-legend"><span><span class="bk-dot free"></span>Free</span><span><span class="bk-dot booked"></span>Booked</span></span><span class="bk-table-sub">Booking day 12 AM – 12 AM next day · night booking can continue till 6 AM next morning</span></div>'+rows;
   Array.prototype.forEach.call(el.querySelectorAll("[data-bk-slot]"),function(row){
     row.onclick=function(){
+      if(row.dataset.bkNext==="1"){$("bkDate").value=bkShiftDate(date,1);renderBookings();toast("Next morning — booking date "+fmtDate(bkSelectedDate()));}
       showBkForm(null);
       var st=row.dataset.bkSlot;var eh=(bkMins(st)/60+1)%24;
       $("bkStart").value=st;$("bkEnd").value=String(eh).padStart(2,"0")+":00";bkUpdateHint();
@@ -3276,7 +3284,7 @@ function renderBookings(){
   }else{
     $("bkList").innerHTML=day.map(function(b){
       return '<div class="bk-row'+(b.status==="cancelled"?" cancelled":"")+'">'+
-        '<div class="bk-top"><span style="flex:1;min-width:0">'+(b.sport==="Cricket"?"🏏":"⚽")+' '+esc(b.customer)+'</span><span>'+bkFmtTime(b.start)+' – '+bkFmtTime(b.end)+'</span>'+bkCallLink(b)+'</div>'+
+        '<div class="bk-top"><span style="flex:1;min-width:0">'+(b.sport==="Cricket"?"🏏":"⚽")+' '+esc(b.customer)+'</span><span>'+bkFmtTime(b.start)+' – '+bkFmtTime(b.end)+(bkIsNight(b)?' <small>(next morning)</small>':'')+'</span>'+bkCallLink(b)+'</div>'+
         '<div class="bk-meta">'+esc(b.sport)+' · '+bkFmtHours(b.hours)+' · Booked by <b>'+esc(b.bookedBy)+'</b>'+
         (b.phone?' · 📞 '+esc(b.phone):'')+(b.advance>0?' · Advance '+inr(b.advance):'')+
         (b.status==="cancelled"?' · <b>Cancelled</b>':'')+'</div>'+
@@ -3312,11 +3320,12 @@ function renderBookings(){
 }
 function bkUpdateHint(){
   var b={start:$("bkStart").value||"19:00",end:$("bkEnd").value||"20:00"};
-  var night=bkMins(b.end)<=bkMins(b.start);
-  $("bkHoursHint").textContent="Duration: "+bkFmtHours(bkHours(b))+(night?" (ends after midnight)":"");
+  var night=bkIsNight(b);
+  $("bkHoursHint").textContent="Duration: "+bkFmtHours(bkHours(b))+(night?" (ends "+bkFmtTime(b.end)+" next morning, same booking date)":"");
   var cand={date:bkSelectedDate(),start:b.start,end:b.end};
+  var w=$("bkWarn"),verr=bkValidate(cand);
+  if(verr){w.textContent="⚠️ "+verr;w.classList.add("on");return;}
   var conf=bkConflicts(cand,bkEditingId);
-  var w=$("bkWarn");
   if(conf.length){w.textContent="⚠️ Time clash with "+conf.map(function(c){return c.customer+" ("+bkFmtTime(c.start)+" – "+bkFmtTime(c.end)+")";}).join(", ")+". You can still save if this is correct.";w.classList.add("on");}
   else{w.textContent="";w.classList.remove("on");}
 }
@@ -3385,6 +3394,8 @@ $("bkSaveBtn").onclick=function(){
     }
     hideBkForm();save();renderBookings();
   };
+  var verr=bkValidate(data);
+  if(verr){toast(verr);bkUpdateHint();return;}
   var conf=bkConflicts(data,bkEditingId);
   if(conf.length){
     confirmBox("⚠️ Time clash","This overlaps <b>"+esc(conf[0].customer)+"</b> ("+bkFmtTime(conf[0].start)+" – "+bkFmtTime(conf[0].end)+"). Save anyway?",doSave);
