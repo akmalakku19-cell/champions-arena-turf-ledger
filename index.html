@@ -1243,7 +1243,7 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
       <div><label class="fl" for="bkSport">Sport</label>
         <select class="inp" id="bkSport"><option value="Football">⚽ Football</option><option value="Cricket">🏏 Cricket</option></select></div>
       <div><label class="fl" for="bkBookedBy">Booked by</label>
-        <select class="inp" id="bkBookedBy"><option>Abdul</option><option>Jalal</option><option>Jezeel</option><option>Ziya</option></select></div>
+        <select class="inp" id="bkBookedBy"><option>Akmal</option><option>Jalal</option><option>Jezeel</option><option>Ziya</option></select></div>
       <div><span class="fl" id="bkStartLabel">Start time</span><input id="bkStart" type="hidden" value="19:00"><div class="time12" role="group" aria-labelledby="bkStartLabel"><select class="inp" id="bkStartHour" aria-label="Start time hour"></select><select class="inp" id="bkStartMinute" aria-label="Start time minute"></select><select class="inp" id="bkStartAmpm" aria-label="Start time AM or PM"><option value="AM">AM</option><option value="PM">PM</option></select></div></div>
       <div><span class="fl" id="bkEndLabel">End time</span><input id="bkEnd" type="hidden" value="20:00"><div class="time12" role="group" aria-labelledby="bkEndLabel"><select class="inp" id="bkEndHour" aria-label="End time hour"></select><select class="inp" id="bkEndMinute" aria-label="End time minute"></select><select class="inp" id="bkEndAmpm" aria-label="End time AM or PM"><option value="AM">AM</option><option value="PM">PM</option></select></div></div>
     </div>
@@ -3358,7 +3358,7 @@ function staffBookedHours(name,y,m){
   (Array.isArray(state.bookings)?state.bookings:[]).forEach(function(b){
     if(!b||b.deleted||b.status==="cancelled")return;
     if(String(b.date||"").indexOf(prefix)!==0)return;
-    if(String(b.bookedBy||"").trim().toLowerCase()!==who)return;
+    var by=String(b.bookedBy||"").trim().toLowerCase();if(by==="abdul")by="akmal";if(who==="abdul")who="akmal";if(by!==who)return;
     var sp=String(b.start||"").split(":"),ep=String(b.end||"").split(":");
     var sMin=(+sp[0])*60+(+sp[1]||0),eMin=(+ep[0])*60+(+ep[1]||0);
     if(!isFinite(sMin)||!isFinite(eMin))return;
@@ -3865,10 +3865,11 @@ function bkStaffAuthLinks(){
     return {username:st.username,staffName:st.name};
   });
 }
-function bkPeople(){return ["Abdul"].concat(bkStaffNames());}
+function bkPeople(){return bkStaffNames();}
 function bkCleanBookedBy(v){
   var name=String(v||"").trim().replace(/\s+/g," ").slice(0,40);
-  return name||"Abdul";
+  if(!name||name.toLowerCase()==="abdul")return "Akmal";
+  return name;
 }
 var BK_OWNER_NAME="Akmal";
 function bkCleanActor(v){return String(v||"").trim().replace(/\s+/g," ").slice(0,40);}
@@ -4268,7 +4269,7 @@ function bkBindDateNav(){
 }
 function renderBookings(){
   bkRenderAnalyst();bkRenderBookingNotes();
-  bkRenderBookedByOptions($("bkBookedBy")?$("bkBookedBy").value:"Abdul");
+  bkRenderBookedByOptions($("bkBookedBy")?$("bkBookedBy").value:"Akmal");
   var date=bkSelectedDate();
   var all=ensureBookings().filter(function(b){return !b.deleted;});
   var day=all.filter(function(b){return b.date===date;}).sort(function(a,b){return bkMins(a.start)-bkMins(b.start);});
@@ -4277,9 +4278,9 @@ function renderBookings(){
   var dayHours=day.filter(function(b){return b.status!=="cancelled";}).reduce(function(s,b){return s+b.hours;},0);
   var monthLabel=new Date(+date.slice(0,4),+date.slice(5,7)-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});
   var sumNames=bkPeople();
-  month.forEach(function(b){if(sumNames.indexOf(b.bookedBy)<0)sumNames.push(b.bookedBy);});
+  month.forEach(function(b){var n=b.bookedBy==="Abdul"?"Akmal":b.bookedBy;if(sumNames.indexOf(n)<0)sumNames.push(n);});
   var sums=sumNames.map(function(name){
-    var mine=month.filter(function(b){return b.bookedBy===name;});
+    var mine=month.filter(function(b){return (b.bookedBy==="Abdul"?"Akmal":b.bookedBy)===name;});
     return{name:name,count:mine.length,hours:mine.reduce(function(s,b){return s+b.hours;},0)};
   });
   $("bkSummary").innerHTML=
@@ -4367,7 +4368,7 @@ function showBkForm(b){
   $("bkCustomer").value=b?b.customer:"";
   $("bkPhone").value=b?b.phone:"";
   $("bkSport").value=b?b.sport:"Football";
-  bkRenderBookedByOptions(b?b.bookedBy:"Abdul");
+  bkRenderBookedByOptions(b?b.bookedBy:"Akmal");
   bkSetTimeValue("bkStart",b?b.start:"19:00");
   bkSetTimeValue("bkEnd",b?b.end:"20:00");
   $("bkFormDate").value=b?b.date:bkSelectedDate();
