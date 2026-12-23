@@ -700,6 +700,19 @@ input,select,textarea,.inp,.search{max-width:100%;min-width:0;box-sizing:border-
 .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center}
 .btn.block{display:flex}
 .bottomnav button{min-width:0}
+
+/* Dashboard booked list */
+.bk-booked-head{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 0;font-weight:900;font-size:16px}
+.bk-booked-head small{color:var(--muted);font-weight:700;font-size:11px}
+.bk-row .bk-main{flex:1;min-width:0}
+.bk-row .bk-name{font-weight:900;overflow-wrap:anywhere}
+.bk-row .bk-num{color:var(--muted);font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+.bk-row .bk-time{flex:none;text-align:right;font-weight:900;font-size:12.5px;line-height:1.35}
+.bk-row .bk-time small{display:block;color:var(--muted);font-weight:700}
+.bk-icons{flex:none;display:flex;gap:7px}
+.bk-wa{flex:none;width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:18px;border:1px solid rgba(37,211,102,.65);background:rgba(37,211,102,.18)}
+.bk-wa:active{transform:scale(.94)}
+@media(max-width:380px){.bk-row .bk-top{gap:7px}.bk-call,.bk-wa{width:34px;height:34px}}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -1034,6 +1047,8 @@ input,select,textarea,.inp,.search{max-width:100%;min-width:0;box-sizing:border-
     <button class="navbtn" id="bkNextDay" aria-label="Next day">›</button>
     <button class="btn ghost" id="bkToday">Today</button>
   </div>
+  <div class="bk-table bk-wrap" id="bkTable" aria-label="Booking timetable"></div>
+  <div class="bk-list" id="bkList"></div>
   <div id="bkSummary"></div>
   <button class="btn staff-add" id="bkAddBtn">＋ Add booking</button>
   <div class="staff-form" id="bkForm">
@@ -1059,8 +1074,6 @@ input,select,textarea,.inp,.search{max-width:100%;min-width:0;box-sizing:border-
       <button class="btn dark" id="bkSaveBtn">Save booking</button>
     </div>
   </div>
-  <div class="bk-table bk-wrap" id="bkTable" aria-label="Booking timetable"></div>
-  <div class="bk-list" id="bkList"></div>
   <p class="hint" id="bkSyncStatus" style="margin-top:14px"></p>
   <div class="addrow"><button class="btn ghost" id="bkSyncBtn">↻ Sync bookings now</button></div>
 </div></div>
@@ -3232,6 +3245,8 @@ function bkFmtHours(h){return (Math.round(h*100)/100).toString().replace(/\.0+$/
 function bkFmtTime(t){var m=bkMins(t),h=Math.floor(m/60)%24,mm=m%60,ap=h>=12?"PM":"AM",h12=h%12||12;return h12+":"+String(mm).padStart(2,"0")+" "+ap;}
 function bkTelHref(phone){var p=String(phone||"").trim();var digits=p.replace(/\D/g,"");if(!digits)return "";return "tel:"+(p.charAt(0)==="+"?"+":"")+digits;}
 function bkCallLink(b){var href=bkTelHref(b.phone);if(!href)return "";return '<a class="bk-call" href="'+href+'" aria-label="Call '+esc(b.customer)+'" title="Call '+esc(b.customer)+'">📞</a>';}
+function bkWaHref(phone){var d=String(phone||"").replace(/\D/g,"");if(!d)return "";if(d.length===11&&d.charAt(0)==="0")d=d.slice(1);if(d.length===10)d="91"+d;return "https://wa.me/"+d;}
+function bkWaLink(b){var href=bkWaHref(b.phone);if(!href)return "";return '<a class="bk-wa" href="'+href+'" target="_blank" rel="noopener" aria-label="WhatsApp '+esc(b.customer)+'" title="WhatsApp '+esc(b.customer)+'">💬</a>';}
 function bkAbs(b){var p=b.date.split("-");var base=Date.UTC(+p[0],+p[1]-1,+p[2])/60000;var s=base+bkMins(b.start);var e=base+bkMins(b.end);if(e<=s)e+=1440;return[s,e];}
 /* Booking day: 12 AM on the booking date to 12 AM next day; a night booking may continue to 6 AM next morning (e.g. 11 PM-6 AM = 7 hr, same booking date). After 6 AM a fresh booking on the next date is required. */
 function bkEndAbsMins(b){var s=bkMins(b.start),e=bkMins(b.end);return e<=s?e+1440:e;}
@@ -3367,13 +3382,13 @@ function renderBookings(){
     }).join("")+'</div>';
   bkRenderTable(date,all);
   if(!day.length){
-    $("bkList").innerHTML='<div class="staff-empty">No bookings on '+esc(fmtDate(date))+'.<br>Tap <b>＋ Add booking</b> or a green Free slot above.</div>';
+    $("bkList").innerHTML='<div class="bk-booked-head"><span>Booked List</span><small>'+esc(fmtDate(date))+'</small></div><div class="staff-empty">No bookings on '+esc(fmtDate(date))+'.<br>Tap a green Free slot above.</div>';
   }else{
-    $("bkList").innerHTML=day.map(function(b){
+    $("bkList").innerHTML='<div class="bk-booked-head"><span>Booked List</span><small>'+esc(fmtDate(date))+'</small></div>'+day.map(function(b){
       return '<div class="bk-row'+(b.status==="cancelled"?" cancelled":"")+'">'+
-        '<div class="bk-top"><span style="flex:1;min-width:0">'+(b.sport==="Cricket"?"🏏":"⚽")+' '+esc(b.customer)+'</span><span>'+bkFmtTime(b.start)+' – '+bkFmtTime(b.end)+(bkIsNight(b)?' <small>(next morning)</small>':'')+'</span>'+bkCallLink(b)+'</div>'+
+        '<div class="bk-top"><div class="bk-main"><div class="bk-name">'+esc(b.customer)+'</div><div class="bk-num">'+(b.phone?esc(b.phone):"No number")+'</div></div><div class="bk-time">'+bkFmtTime(b.start)+' – '+bkFmtTime(b.end)+(bkIsNight(b)?'<small>next morning</small>':'')+'</div><div class="bk-icons">'+bkWaLink(b)+bkCallLink(b)+'</div></div>'+
         '<div class="bk-meta">'+esc(b.sport)+' · '+bkFmtHours(b.hours)+' · Booked by <b>'+esc(b.bookedBy)+'</b>'+
-        (b.phone?' · 📞 '+esc(b.phone):'')+(b.advance>0?' · Advance '+inr(b.advance):'')+
+        (b.advance>0?' · Advance '+inr(b.advance):'')+
         (b.status==="cancelled"?' · <b>Cancelled</b>':'')+'</div>'+
         '<div class="bk-actions">'+
         '<button class="btn ghost" data-bk-edit="'+esc(b.id)+'">✎ Edit</button>'+
