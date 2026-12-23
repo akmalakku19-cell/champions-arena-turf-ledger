@@ -1078,7 +1078,7 @@ html[data-mode="light"] .staff-cal .staff-day.has-att{color:#fff}
   </div>
 
   <div class="card"><h2>Categories</h2>
-    <p class="hint">Tap ✎ to rename (old entries update automatically). ✕ deletes only if the category is not used.</p>
+    <p class="hint">Tap ✎ on any category to rename it — even if it is used; old entries update automatically. Renaming to an existing name merges them. ✕ deletes only if the category is not used.</p>
     <p class="hint"><b>Income</b></p><div class="chips" id="incCats"></div>
     <div class="inline-form"><input class="inp" id="newIncCat" placeholder="New income category"><button class="btn ghost" id="addIncCat">Add</button></div>
     <p class="hint" style="margin-top:16px"><b>Expense</b></p><div class="chips" id="expCats"></div>
@@ -2754,6 +2754,32 @@ function normalizeExtraData(s){
   if(!s||typeof s!=="object")return s;
   normalizeNotesData(s);
   normalizeBookingsData(s);
+  /* Every category actually used in an entry/bill must appear in Settings
+     so it can be renamed (e.g. "Akmal salary" -> "Akmal"), even if it was
+     created by an import/sync and never added to the category list. */
+  if(!s.cats||typeof s.cats!=="object")s.cats={};
+  ["income","expense"].forEach(function(type){
+    if(!Array.isArray(s.cats[type]))s.cats[type]=[];
+    var seen={},clean=[];
+    s.cats[type].forEach(function(c){
+      c=String(c==null?"":c).trim().replace(/\s+/g," ");
+      if(c&&!seen[c.toLowerCase()]){seen[c.toLowerCase()]=c;clean.push(c);}
+    });
+    s.cats[type]=clean;
+    function ensureCat(raw){
+      var c=String(raw==null?"":raw).trim().replace(/\s+/g," ");
+      if(!c)return c;
+      var hit=seen[c.toLowerCase()];
+      if(hit)return hit; /* normalise entry spelling to the list spelling */
+      seen[c.toLowerCase()]=c;s.cats[type].push(c);return c;
+    }
+    if(Array.isArray(s.entries))s.entries.forEach(function(e){
+      if(e&&e.type===type&&e.category)e.category=ensureCat(e.category);
+    });
+    if(type==="expense"&&Array.isArray(s.bills))s.bills.forEach(function(b){
+      if(b&&b.category)b.category=ensureCat(b.category);
+    });
+  });
   if(!s.partnerPayouts||typeof s.partnerPayouts!=="object"||Array.isArray(s.partnerPayouts))s.partnerPayouts={};
   if(!s.dailyClosings||typeof s.dailyClosings!=="object"||Array.isArray(s.dailyClosings))s.dailyClosings={};
   if(!s.settings)s.settings={pinHash:"",accent:"green",mode:"dark",lastBackup:"",faceIdCred:""};
@@ -2929,18 +2955,21 @@ function renderShare(t,r){
 }
 var ACCENTS=[["green","Green","linear-gradient(135deg,#34d399,#0a7a55)"],["lightblue","Light Blue","linear-gradient(135deg,#7dd3fc,#0284c7)"]];
 var editingCat=null; /* {type,old} while renaming a category in Settings */
+function catKey(c){return String(c==null?"":c).trim().replace(/\s+/g," ").toLowerCase();}
 function catUseCount(type,cat){
-  var n=state.entries.filter(function(e){return e.type===type&&e.category===cat;}).length;
-  if(type==="expense")n+=state.bills.filter(function(b){return b.category===cat;}).length;
+  var k=catKey(cat);
+  var n=state.entries.filter(function(e){return e.type===type&&catKey(e.category)===k;}).length;
+  if(type==="expense")n+=state.bills.filter(function(b){return catKey(b.category)===k;}).length;
   return n;
 }
 function renderSettings(){
+  normalizeExtraData(state); /* used categories (even from entries only) get an editable chip */
   function chips(el,cats,type){
     el.innerHTML=cats.map(function(c){
       var used=catUseCount(type,c);
       return '<span class="chip">'+esc(c)+(used?' <small class="muted">('+used+')</small>':"")+
-        '<button data-cat-edit="'+type+'" data-cat="'+esc(c)+'" aria-label="Rename '+esc(c)+'" title="Rename">✎</button>'+
-        '<button data-cat-del="'+type+'" data-cat="'+esc(c)+'" aria-label="Delete '+esc(c)+'" title="Delete">✕</button></span>';
+        '<button type="button" data-cat-edit="'+type+'" data-cat="'+esc(c)+'" aria-label="Rename '+esc(c)+'" title="Rename">✎</button>'+
+        '<button type="button" data-cat-del="'+type+'" data-cat="'+esc(c)+'" aria-label="Delete '+esc(c)+'" title="Delete">✕</button></span>';
     }).join("");
   }
   chips($("incCats"),state.cats.income,"income");chips($("expCats"),state.cats.expense,"expense");
@@ -2950,7 +2979,9 @@ function renderSettings(){
     var type=b.dataset.catEdit,cat=b.dataset.cat;
     editingCat={type:type,old:cat};
     var inp=$(type==="income"?"newIncCat":"newExpCat");
-    inp.value=cat;renderSettings();inp.focus();inp.select();
+    inp.value=cat;renderSettings();
+    if(inp.scrollIntoView)inp.scrollIntoView({behavior:"smooth",block:"center"});
+    inp.focus();inp.select();
     toast("Rename \u201C"+cat+"\u201D, then tap Save rename");};});
   Array.prototype.forEach.call(document.querySelectorAll("[data-cat-del]"),function(b){b.onclick=function(){
     var type=b.dataset.catDel,cat=b.dataset.cat;
@@ -2958,8 +2989,8 @@ function renderSettings(){
     var used=catUseCount(type,cat);
     if(used){toast("Cannot delete \u201C"+cat+"\u201D \u2014 used in "+used+" entr"+(used===1?"y":"ies")+". Rename it instead.");return;}
     confirmBox("Delete category?",esc(cat)+" is not used in any entry. Delete it?",function(){
-      state.cats[type]=state.cats[type].filter(function(c){return c!==cat;});
-      if(editingCat&&editingCat.type===type&&editingCat.old===cat){editingCat=null;$(type==="income"?"newIncCat":"newExpCat").value="";}
+      state.cats[type]=state.cats[type].filter(function(c){return catKey(c)!==catKey(cat);});
+      if(editingCat&&editingCat.type===type&&catKey(editingCat.old)===catKey(cat)){editingCat=null;$(type==="income"?"newIncCat":"newExpCat").value="";}
       save();renderAll();toast("Category deleted \u2713");});};});
   $("billCat").innerHTML=state.cats.expense.map(function(c){return "<option>"+esc(c)+"</option>";}).join("");
   var today=todayStr();
@@ -4851,16 +4882,27 @@ $("reportCsvBtn").onclick=function(){var r=(reportPreviewData&&reportPreviewData
 function addCat(type,inputId){
   var v=$(inputId).value.trim().replace(/\s+/g," ");
   if(editingCat&&editingCat.type===type){
-    var old=editingCat.old;
+    var old=editingCat.old,oldKey=catKey(old);
     if(!v){toast("Type the new category name");return;}
     if(v===old){editingCat=null;$(inputId).value="";renderSettings();toast("Name unchanged");return;}
-    if(state.cats[type].filter(function(c){return c!==old&&c.toLowerCase()===v.toLowerCase();}).length){toast("Category already exists");return;}
-    state.cats[type]=state.cats[type].map(function(c){return c===old?v:c;});
+    /* Renaming into a name that already exists merges into it instead of
+       blocking — e.g. "Akmal salary" -> "Akmal" when "Akmal" already exists.
+       Used categories are always renameable; all their entries move. */
+    var existing=state.cats[type].filter(function(c){return catKey(c)===catKey(v)&&catKey(c)!==oldKey;})[0];
+    var target=existing||v,merged=!!existing;
     var updated=0;
-    state.entries.forEach(function(e){if(e.type===type&&e.category===old){e.category=v;updated++;}});
-    if(type==="expense")state.bills.forEach(function(b){if(b.category===old)b.category=v;});
+    state.entries.forEach(function(e){if(e.type===type&&catKey(e.category)===oldKey){e.category=target;updated++;}});
+    if(type==="expense")state.bills.forEach(function(b){if(catKey(b.category)===oldKey)b.category=target;});
+    var next=[],placed=false;
+    state.cats[type].forEach(function(c){
+      if(catKey(c)===oldKey){if(!merged&&!placed){next.push(target);placed=true;}return;}
+      if(catKey(c)===catKey(target)){if(!placed){next.push(target);placed=true;}return;}
+      next.push(c);
+    });
+    if(!placed)next.push(target);
+    state.cats[type]=next;
     editingCat=null;$(inputId).value="";save();renderAll();
-    toast("Renamed \u2713"+(updated?" \u00B7 "+updated+" entr"+(updated===1?"y":"ies")+" updated":""));return;
+    toast((merged?"Merged into \u201C"+target+"\u201D \u2713":"Renamed to \u201C"+target+"\u201D \u2713")+(updated?" \u00B7 "+updated+" entr"+(updated===1?"y":"ies")+" updated":""));return;
   }
   if(!v)return;
   if(state.cats[type].filter(function(c){return c.toLowerCase()===v.toLowerCase();}).length){toast("Category already exists");return;}
