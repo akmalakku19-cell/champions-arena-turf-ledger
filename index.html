@@ -1947,9 +1947,18 @@ function download(name,blob){
   document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},800);
 }
 function csvText(r){
+  var list=state.entries.filter(function(e){return inRange(e,r);}).sort(function(a,b){return a.date.localeCompare(b.date);});
   var rows=[["Date","Type","Category","Cash (INR)","Bank (INR)","Total (INR)","Notes"]];
-  state.entries.filter(function(e){return inRange(e,r);}).sort(function(a,b){return a.date.localeCompare(b.date);})
-    .forEach(function(e){rows.push([e.date,e.type,e.category,e.cash||0,e.bank||0,(+e.cash||0)+(+e.bank||0),e.notes||""]);});
+  list.forEach(function(e){rows.push([e.date,e.type,e.category,e.cash||0,e.bank||0,(+e.cash||0)+(+e.bank||0),e.notes||""]);});
+  /* Expense Description section: Category / Description / Amount only (no date), same as report preview + PDF. */
+  var t=totals(list);
+  var expenses=list.filter(function(e){return e.type==="expense";}).map(function(e){
+    return isWorkingFeeEntry(e)?{category:"Working fee",cash:e.cash,bank:e.bank,notes:e.notes}:e;});
+  (t.feeMonths||[]).forEach(function(fm){expenses.push({category:"Working fee",cash:fm.cash,bank:fm.bank,
+    notes:"Working fee (10% of gross profit) — calculated at month end, from "+fm.from});});
+  rows.push([],["Expense Description"],["Category","Description","Amount (INR)"]);
+  expenses.forEach(function(e){rows.push([e.category,e.notes||"",(+e.cash||0)+(+e.bank||0)]);});
+  rows.push(["TOTAL (EXPENSES + WORKING FEE)","",t.cashExp+t.bankExp]);
   return rows.map(function(row){return row.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(",");}).join("\r\n");
 }
 /* minimal real PDF (text, multi-page) */
@@ -2234,8 +2243,8 @@ function reportCalendarHtml(d){
 function reportPreviewHtml(d){
   var t=d.totals,logo=reportLogoSrc();
   var rows=d.expenses.map(function(e){
-    return '<tr><td style="white-space:nowrap">'+fmtDate(e.date)+'</td><td>'+esc(e.category)+'</td><td>'+esc(e.notes||"—")+'</td>'+
-      '<td class="num">'+(e.cash?inr(e.cash):"—")+'</td><td class="num">'+(e.bank?inr(e.bank):"—")+'</td></tr>';
+    return '<tr><td>'+esc(e.category)+'</td><td>'+esc(e.notes||"—")+'</td>'+
+      '<td class="num">'+inr((+e.cash||0)+(+e.bank||0))+'</td></tr>';
   }).join("");
   var partnerRows=(d.partners||[]).map(function(p){
     return '<tr><td>'+esc(p.name)+'</td><td class="num">'+p.share+'%</td><td class="num">'+inr(p.amount)+'</td></tr>';
@@ -2270,8 +2279,8 @@ function reportPreviewHtml(d){
       reportCalendarHtml(d)+
       partnerSection+
       '<section class="rp-card"><h3>Expense Description</h3><div class="sub">All '+d.expenses.length+' expense entr'+(d.expenses.length===1?"y":"ies")+' in this period'+((t.feeAuto>0)?' (incl. calculated working fee)':'')+'</div>'+
-        (d.expenses.length?'<div class="rp-tablewrap"><table class="rp-table"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Cash (₹)</th><th class="num">Bank (₹)</th></tr></thead><tbody>'+rows+'</tbody>'+
-          '<tfoot><tr><td colspan="3">TOTAL (EXPENSES + WORKING FEE)</td><td class="num">'+inr(t.cashExp)+'</td><td class="num">'+inr(t.bankExp)+'</td></tr></tfoot></table></div>'
+        (d.expenses.length?'<div class="rp-tablewrap"><table class="rp-table" style="min-width:0"><thead><tr><th>Category</th><th>Description</th><th class="num">Amount (₹)</th></tr></thead><tbody>'+rows+'</tbody>'+
+          '<tfoot><tr><td colspan="2">TOTAL (EXPENSES + WORKING FEE)</td><td class="num">'+inr(t.cashExp+t.bankExp)+'</td></tr></tfoot></table></div>'
           :'<div class="rp-empty">No expenses recorded in this period.</div>')+
       '</section>'+
     '</div><footer class="rp-foot"><span class="tag">Every match. Every rupee. <span>Tracked.</span></span><span>CHAMPIONS ARENA · TURF LEDGER</span><span>Gurunagar, Nellikatta</span></footer></article>';
@@ -2645,9 +2654,9 @@ function corporatePdfBlob(d,logoBase64){
     text(d.periodText+" | All "+rows.length+" expense entries"+((t.feeAuto>0)?" (incl. calculated working fee)":""),92,PH-53,9,"#d7e5da",false,"left",430);
     var y=PH-104;
     rect(M,y-7,CW,24,"#17211b");
-    text("DATE",M+10,y,8,"#ffffff",true);text("CATEGORY",M+92,y,8,"#ffffff",true);
-    text("DESCRIPTION",M+202,y,8,"#ffffff",true);text("CASH",PW-M-82,y,8,"#ffffff",true,"right",70);
-    text("BANK",PW-M-10,y,8,"#ffffff",true,"right",70);
+    text("CATEGORY",M+10,y,8,"#ffffff",true);
+    text("DESCRIPTION",M+172,y,8,"#ffffff",true);
+    text("AMOUNT",PW-M-10,y,8,"#ffffff",true,"right",90);
     y-=30;
     if(!chunk.length){
       text("No expenses recorded in this period.",PW/2,y-30,12,"#68766b",true,"center");
@@ -2655,18 +2664,15 @@ function corporatePdfBlob(d,logoBase64){
     chunk.forEach(function(e,i){
       if(i%2===0)rect(M,y-6,CW,23,"#f7f8f5");
       line(M,y-7,PW-M,y-7,"#e7ebe6",0.5);
-      text(fmtDate(e.date),M+10,y,8.5,"#17211b",false,"left",78);
-      text(e.category,M+92,y,8.5,"#17211b",true,"left",104);
-      text(e.notes||"-",M+202,y,8.5,"#46554a",false,"left",205);
-      text(e.cash?pdfMoney(e.cash):"-",PW-M-82,y,8.5,"#17211b",true,"right",70);
-      text(e.bank?pdfMoney(e.bank):"-",PW-M-10,y,8.5,"#17211b",true,"right",70);
+      text(e.category,M+10,y,8.5,"#17211b",true,"left",150);
+      text(e.notes||"-",M+172,y,8.5,"#46554a",false,"left",250);
+      text(pdfMoney((+e.cash||0)+(+e.bank||0)),PW-M-10,y,8.5,"#17211b",true,"right",90);
       y-=23;
     });
     if(pageIdx===chunks.length-1){
       rect(M,y-8,CW,26,"#f1ead6");line(M,y+18,PW-M,y+18,"#d9a94a",1.6);
-      text("TOTAL (EXPENSES + WORKING FEE)",M+10,y,9.5,"#17211b",true,"left",230);
-      text(pdfMoney(t.cashExp),PW-M-82,y,9.5,"#17211b",true,"right",70);
-      text(pdfMoney(t.bankExp),PW-M-10,y,9.5,"#17211b",true,"right",70);
+      text("TOTAL (EXPENSES + WORKING FEE)",M+10,y,9.5,"#17211b",true,"left",300);
+      text(pdfMoney(t.cashExp+t.bankExp),PW-M-10,y,9.5,"#17211b",true,"right",90);
       text("Income "+pdfMoney(t.inc)+"  |  Expenses "+pdfMoney(t.exp)+"  |  Working fee "+pdfMoney(t.fee)+(t.fee?" ("+t.feeFrom+")":"")+"  |  Net profit "+pdfMoney(t.net),
         PW/2,y-34,10,"#17211b",true,"center",CW);
     }
