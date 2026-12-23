@@ -684,10 +684,16 @@ input,select,textarea,.inp,.search{max-width:100%;min-width:0;box-sizing:border-
 .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center}
 .btn.block{display:flex}
 .bottomnav button{min-width:0}
-/* Ledger type filter */
-.ledger-filter{display:flex;gap:8px;margin:2px 0 4px}
-.ledger-filter button{flex:1;min-width:0;padding:9px 6px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-weight:800;font-size:13px;cursor:pointer}
-.ledger-filter button.on{background:var(--th-soft,rgba(16,185,129,.15));border-color:var(--th-line,rgba(52,211,153,.45));color:var(--ink)}
+/* Ledger type filter button (right of + Expense) */
+#view-ledger .addrow{gap:8px}
+.ledger-filter-wrap{position:relative;margin-left:auto}
+.ledger-filter-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:7px 12px;border-radius:999px;border:1px solid var(--th-line,rgba(52,211,153,.45));background:var(--th-soft,rgba(16,185,129,.15));color:var(--ink);font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap}
+.ledger-filter-btn .lf-caret{font-size:10px;color:var(--muted)}
+.ledger-filter-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:168px;padding:6px;border-radius:14px;border:1px solid var(--line);background:var(--card);box-shadow:0 16px 40px rgba(0,0,0,.45);display:none}
+.ledger-filter-menu.on{display:block}
+.ledger-filter-menu button{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-weight:800;font-size:14px;cursor:pointer;text-align:left}
+.ledger-filter-menu button.on{background:var(--th-soft,rgba(16,185,129,.15))}
+.ledger-filter-menu button .lf-check{color:var(--th2,#34d399);font-weight:900}
 .ledger-filter-sum{color:var(--muted);font-size:12px;font-weight:700;margin:6px 2px 2px}
 
 /* Dashboard booked list */
@@ -817,13 +823,16 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
   <div class="addrow">
     <button class="btn" id="addIncomeBtn">＋ Income</button>
     <button class="btn redb" id="addExpenseBtn">＋ Expense</button>
+    <div class="ledger-filter-wrap">
+      <button type="button" class="ledger-filter-btn" id="ledgerFilterBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Filter entries">⧩ <span id="ledgerFilterLabel">All</span> <span class="lf-caret">▾</span></button>
+      <div class="ledger-filter-menu" id="ledgerFilterMenu" role="menu" aria-label="Filter entries">
+        <button type="button" role="menuitemradio" aria-checked="true" data-lfilter="all" class="on">All entries <span class="lf-check">✓</span></button>
+        <button type="button" role="menuitemradio" aria-checked="false" data-lfilter="income">Income only <span class="lf-check"></span></button>
+        <button type="button" role="menuitemradio" aria-checked="false" data-lfilter="expense">Expense only <span class="lf-check"></span></button>
+      </div>
+    </div>
   </div>
   <input class="search" id="searchBox" type="search" placeholder="Search category or note…">
-  <div class="ledger-filter" id="ledgerFilter" role="group" aria-label="Filter entries">
-    <button type="button" data-lfilter="all" class="on">All</button>
-    <button type="button" data-lfilter="income">Income</button>
-    <button type="button" data-lfilter="expense">Expense</button>
-  </div>
   <div class="ledger-filter-sum" id="ledgerFilterSum"></div>
   <div id="ledgerList"></div>
 </section>
@@ -1521,8 +1530,11 @@ function renderLedger(){
   var base=state.entries.filter(function(e){return inRange(e,r)&&(!q||(e.category+" "+(e.notes||"")).toLowerCase().indexOf(q)>-1);});
   var list=base.filter(function(e){return ledgerTypeFilter==="all"||e.type===ledgerTypeFilter;})
     .sort(function(a,b){return b.date.localeCompare(a.date);});
-  Array.prototype.forEach.call($("ledgerFilter").querySelectorAll("[data-lfilter]"),function(b){
-    b.classList.toggle("on",b.dataset.lfilter===ledgerTypeFilter);});
+  $("ledgerFilterLabel").textContent=ledgerTypeFilter==="all"?"All":(ledgerTypeFilter==="income"?"Income":"Expense");
+  Array.prototype.forEach.call($("ledgerFilterMenu").querySelectorAll("[data-lfilter]"),function(b){
+    var on=b.dataset.lfilter===ledgerTypeFilter;
+    b.classList.toggle("on",on);b.setAttribute("aria-checked",on?"true":"false");
+    b.querySelector(".lf-check").textContent=on?"✓":"";});
   var bt=totals(base,true);
   $("ledgerFilterSum").textContent=base.length?("Showing "+list.length+" of "+base.length+" entries · Income "+inr(bt.inc)+" · Expense "+inr(bt.exp)):"";
   if(!state.entries.length){
@@ -3867,9 +3879,20 @@ $("saveBtn").onclick=function(){saveEntry(false);};
 $("saveNextBtn").onclick=function(){saveEntry(true);};
 $("entryWrap").addEventListener("click",function(e){if(e.target===this)closeEntry();});
 $("searchBox").addEventListener("input",renderLedger);
-$("ledgerFilter").addEventListener("click",function(ev){
+function closeLedgerFilterMenu(){$("ledgerFilterMenu").classList.remove("on");$("ledgerFilterBtn").setAttribute("aria-expanded","false");}
+$("ledgerFilterBtn").addEventListener("click",function(ev){
+  ev.stopPropagation();
+  var open=$("ledgerFilterMenu").classList.toggle("on");
+  this.setAttribute("aria-expanded",open?"true":"false");});
+$("ledgerFilterMenu").addEventListener("click",function(ev){
   var b=ev.target.closest?ev.target.closest("[data-lfilter]"):null;if(!b)return;
-  ledgerTypeFilter=b.dataset.lfilter;renderLedger();});
+  ledgerTypeFilter=b.dataset.lfilter;closeLedgerFilterMenu();renderLedger();});
+document.addEventListener("click",function(ev){
+  if(!$("ledgerFilterMenu").classList.contains("on"))return;
+  if(ev.target.closest&&ev.target.closest(".ledger-filter-wrap"))return;
+  closeLedgerFilterMenu();});
+document.addEventListener("keydown",function(ev){
+  if(ev.key==="Escape")closeLedgerFilterMenu();});
 $("confirmNo").onclick=function(){$("confirmWrap").classList.remove("on");};
 $("confirmYes").onclick=function(){$("confirmWrap").classList.remove("on");if(confirmCb)confirmCb();};
 
