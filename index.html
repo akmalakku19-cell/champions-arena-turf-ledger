@@ -1218,12 +1218,7 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
   <div class="staff-head"><h2>📅 Bookings</h2><span style="display:flex;gap:8px;align-items:center"><button class="tool bk-bell" id="bkBellBtn" aria-label="Staff notes" title="Staff notes" style="width:38px;height:38px">🔔<span class="tool-badge" id="bkNotesBadge2" hidden></span></button><button class="x" id="bookingClose" aria-label="Close bookings">✕</button></span></div>
   <p class="staff-sub">Take bookings here yourself, or staff add from their booking app. Staff hours summary is visible only to you.</p>
   <div id="bkDashPane">
-  <div class="bk-datebar">
-    <button class="navbtn" id="bkPrevDay" aria-label="Previous day">‹</button>
-    <input class="inp" type="date" id="bkDate" aria-label="Booking date">
-    <button class="navbtn" id="bkNextDay" aria-label="Next day">›</button>
-    <button class="btn ghost" id="bkToday">Today</button>
-  </div>
+  <input type="hidden" id="bkDate" aria-label="Booking date">
   <div id="bkDashDateNav"></div>
   <div class="bk-table bk-wrap" id="bkTable" aria-label="Booking timetable"></div>
   </div>
@@ -4389,9 +4384,7 @@ $("bkNoteAddBtn").onclick=function(){
 };
 $("bkFormCancel").onclick=function(){hideBkForm();bkSetTab(bkPrevTab||"dash");};
 $("bkDate").onchange=function(){renderBookings();};
-$("bkPrevDay").onclick=function(){$("bkDate").value=bkShiftDate(bkSelectedDate(),-1);renderBookings();};
-$("bkNextDay").onclick=function(){$("bkDate").value=bkShiftDate(bkSelectedDate(),1);renderBookings();};
-$("bkToday").onclick=function(){$("bkDate").value=todayStr();renderBookings();};
+
 bkInitTimeSelects("bkStart","bkEnd",bkUpdateHint);
 $("bkSyncBtn").onclick=function(){bkSyncNow(false);};
 $("bkSaveBtn").onclick=function(){
