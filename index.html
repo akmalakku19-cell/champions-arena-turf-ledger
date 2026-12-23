@@ -3077,7 +3077,27 @@ $("staffDeleteBtn").onclick=function(){
 
 
 /* ---------- bookings (owner) + staff sync endpoint ---------- */
-var BK_PEOPLE=["Abdul","Jalal","Jezeel","Ziya"];
+var BK_FALLBACK_STAFF=["Jalal","Jezeel","Ziya"];
+function bkCleanStaffNames(list){
+  if(!Array.isArray(list))return [];
+  var seen={},out=[];
+  list.forEach(function(x){
+    var name=String((x&&typeof x==="object")?(x.name||""):x||"").trim().replace(/\s+/g," ").slice(0,40);
+    var k=name.toLowerCase();
+    if(!name||k==="abdul"||seen[k])return;
+    seen[k]=1;out.push(name);
+  });
+  return out.slice(0,50);
+}
+function bkStaffNames(){
+  var names=bkCleanStaffNames(ensureStaff());
+  return names.length?names:BK_FALLBACK_STAFF.slice();
+}
+function bkPeople(){return ["Abdul"].concat(bkStaffNames());}
+function bkCleanBookedBy(v){
+  var name=String(v||"").trim().replace(/\s+/g," ").slice(0,40);
+  return name||"Abdul";
+}
 var BK_DEFAULT_SYNC_URL="https://script.google.com/macros/s/AKfycbwVc4E18l34zdUvW_LGvapcPHMobUfvrObgdplOje-5AppORUTUIdnrJWEmW_uZJ9rDBg/exec";
 var BK_DEFAULT_SYNC_KEY="champions-arena-2026";
 var bkEditingId=null,bkSyncBusy=false,bkSyncTimer=null,bkApplyingRemote=false;
@@ -3092,7 +3112,7 @@ function bkClean(x){
     sport:(x.sport==="Cricket")?"Cricket":"Football",
     start:start,end:end,
     advance:Math.max(0,Math.round((Number(x.advance)||0)*100)/100),
-    bookedBy:["Abdul","Jalal","Jezeel","Ziya"].indexOf(x.bookedBy)>=0?x.bookedBy:"Abdul",
+    bookedBy:bkCleanBookedBy(x.bookedBy),
     status:(x.status==="cancelled")?"cancelled":"confirmed",
     deleted:!!x.deleted,
     createdAt:Number(x.createdAt)||Date.now(),
@@ -3146,7 +3166,7 @@ function bkSyncNow(silent){
   if(bkSyncBusy)return Promise.resolve(false);
   bkSyncBusy=true;bkSyncStatus("Syncing bookings…");
   return fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
-    body:JSON.stringify({action:"sync",role:"owner",key:bkSyncKey(),bookings:ensureBookings()})})
+    body:JSON.stringify({action:"sync",role:"owner",key:bkSyncKey(),bookings:ensureBookings(),staffNames:bkStaffNames(),staffUpdatedAt:Date.now()})})
   .then(function(r){return r.json();})
   .then(function(j){
     bkSyncBusy=false;
@@ -3171,6 +3191,7 @@ window.__bookingScheduleSync=bkScheduleSync;
 function bkSelectedDate(){return $("bkDate").value||todayStr();}
 function bkShiftDate(ds,days){var p=ds.split("-");var d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]+days));return d.toISOString().slice(0,10);}
 function renderBookings(){
+  bkRenderBookedByOptions($("bkBookedBy")?$("bkBookedBy").value:"Abdul");
   var date=bkSelectedDate();
   var all=ensureBookings().filter(function(b){return !b.deleted;});
   var day=all.filter(function(b){return b.date===date;}).sort(function(a,b){return bkMins(a.start)-bkMins(b.start);});
@@ -3178,7 +3199,9 @@ function renderBookings(){
   var month=all.filter(function(b){return b.date.indexOf(monthPrefix)===0&&b.status!=="cancelled";});
   var dayHours=day.filter(function(b){return b.status!=="cancelled";}).reduce(function(s,b){return s+b.hours;},0);
   var monthLabel=new Date(+date.slice(0,4),+date.slice(5,7)-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});
-  var sums=BK_PEOPLE.map(function(name){
+  var sumNames=bkPeople();
+  month.forEach(function(b){if(sumNames.indexOf(b.bookedBy)<0)sumNames.push(b.bookedBy);});
+  var sums=sumNames.map(function(name){
     var mine=month.filter(function(b){return b.bookedBy===name;});
     return{name:name,count:mine.length,hours:mine.reduce(function(s,b){return s+b.hours;},0)};
   });
@@ -3236,6 +3259,14 @@ function bkUpdateHint(){
   if(conf.length){w.textContent="⚠️ Time clash with "+conf.map(function(c){return c.customer+" ("+bkFmtTime(c.start)+" – "+bkFmtTime(c.end)+")";}).join(", ")+". You can still save if this is correct.";w.classList.add("on");}
   else{w.textContent="";w.classList.remove("on");}
 }
+function bkRenderBookedByOptions(selected){
+  var sel=$("bkBookedBy");if(!sel)return;
+  var names=bkPeople();
+  var keep=bkCleanBookedBy(selected);
+  if(names.indexOf(keep)<0)names.push(keep);
+  sel.innerHTML=names.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join("");
+  sel.value=keep;
+}
 function showBkForm(b){
   bkEditingId=b?b.id:null;
   $("bkFormTitle").textContent=b?"Edit booking":"Add booking";
@@ -3243,7 +3274,7 @@ function showBkForm(b){
   $("bkCustomer").value=b?b.customer:"";
   $("bkPhone").value=b?b.phone:"";
   $("bkSport").value=b?b.sport:"Football";
-  $("bkBookedBy").value=b?b.bookedBy:"Abdul";
+  bkRenderBookedByOptions(b?b.bookedBy:"Abdul");
   $("bkStart").value=b?b.start:"19:00";
   $("bkEnd").value=b?b.end:"20:00";
   $("bkAdvance").value=(b&&b.advance>0)?b.advance:"";
