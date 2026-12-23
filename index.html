@@ -639,6 +639,52 @@ html[data-mode="light"] .bk-slot.free .st{color:#0a7a55}
 html[data-mode="light"] .bk-slot.booked .st{color:#b3402e}
 @media(max-width:380px){.bk-slot{grid-template-columns:92px 56px minmax(0,1fr) auto;gap:6px;padding:7px 8px}}
 
+/* Grid timetable (preview style) */
+.bk-wrap{margin-top:14px;border:1px solid rgba(232,194,106,.28);border-radius:16px;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#14251b 0%,#050807 62%);color:#eef6f0;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+.bk-head2{padding:12px 12px 10px;text-align:center;border-bottom:1px solid rgba(255,255,255,.09)}
+.bk-title{font-size:19px;font-weight:900;letter-spacing:.01em}
+.bk-date2{margin-top:6px;display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:11px;color:#cfe3d6}
+.bk-date2 b{color:#e8c26a}
+.bk-statusbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.08);font-size:10.5px;color:#9db3a6}
+.bk-pill{font-weight:900;letter-spacing:.06em;padding:3px 9px;border-radius:999px;font-size:10px}
+.bk-pill.free{color:#4ade80;background:rgba(22,163,74,.22);border:1px solid rgba(74,222,128,.55)}
+.bk-pill.booked{color:#fca5a5;background:rgba(185,28,28,.28);border:1px solid rgba(248,113,113,.55)}
+.bk-group{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:10px;border-bottom:1px solid rgba(255,255,255,.08);align-items:stretch}
+.bk-glabel{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px;border:1px solid rgba(255,255,255,.10);border-radius:12px;background:rgba(255,255,255,.03);padding:6px 3px;min-width:0}
+.bk-glabel .ic{font-size:17px;line-height:1}
+.bk-glabel .rg{font-size:10.5px;font-weight:900;white-space:nowrap}
+.bk-glabel .nm{font-size:8px;letter-spacing:.05em;color:#9db3a6;font-weight:800;line-height:1.25}
+.bk-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-width:0}
+.bk-chip{appearance:none;-webkit-appearance:none;border-radius:10px;padding:7px 2px 6px;text-align:center;font-family:inherit;min-width:0;overflow:hidden}
+.bk-chip .h{display:block;font-size:13px;font-weight:900;color:#fff;white-space:nowrap}
+.bk-chip .dot{display:block;width:6px;height:6px;border-radius:50%;margin:5px auto 4px;position:relative}
+.bk-chip .dot:before,.bk-chip .dot:after{content:"";position:absolute;top:50%;width:16px;height:1px;background:rgba(255,255,255,.22)}
+.bk-chip .dot:before{right:11px}.bk-chip .dot:after{left:11px}
+.bk-chip .s{display:block;font-size:8.5px;font-weight:900;letter-spacing:.07em}
+.bk-chip.free{cursor:pointer;border:1px solid rgba(74,222,128,.65);background:linear-gradient(165deg,rgba(22,163,74,.34),rgba(5,46,22,.72));box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.bk-chip.free .dot{background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.9)}
+.bk-chip.free .s{color:#4ade80}
+.bk-chip.free:active{transform:scale(.96)}
+.bk-chip.booked{border:1px solid rgba(248,113,113,.55);background:linear-gradient(165deg,rgba(185,28,28,.38),rgba(69,10,10,.78))}
+.bk-chip.booked .dot{background:#f87171;box-shadow:0 0 8px rgba(248,113,113,.9)}
+.bk-chip.booked .s{color:#f87171}
+.bk-night2{margin:10px;border:1px solid rgba(248,113,113,.45);border-radius:14px;padding:11px;background:linear-gradient(160deg,rgba(127,29,29,.30),rgba(0,0,0,.35))}
+.bk-night2.free{border-color:rgba(74,222,128,.45);background:linear-gradient(160deg,rgba(22,101,52,.30),rgba(0,0,0,.35))}
+.bk-night-top{display:flex;align-items:center;gap:8px}
+.bk-night-top .moon{width:32px;height:32px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(232,194,106,.5);background:rgba(0,0,0,.35);font-size:16px}
+.bk-night-top .nt{flex:1;min-width:0;font-weight:900;letter-spacing:.04em;font-size:15px}
+.bk-night-top .nt small{display:block;color:#fca5a5;font-size:9px;letter-spacing:.14em;margin-top:1px}
+.bk-night2.free .nt small{color:#86efac}
+.bk-night-block{margin-top:10px;border-radius:12px;padding:10px 8px;text-align:center;border:1px solid rgba(248,113,113,.55);background:linear-gradient(90deg,rgba(153,27,27,.75),rgba(220,38,38,.55),rgba(153,27,27,.75))}
+.bk-night2.free .bk-night-block{border-color:rgba(74,222,128,.55);background:linear-gradient(90deg,rgba(22,101,52,.75),rgba(22,163,74,.5),rgba(22,101,52,.75));cursor:pointer}
+.bk-night-block .big{font-size:19px;font-weight:900;color:#fff;white-space:nowrap}
+.bk-night-block .sm{font-size:9.5px;letter-spacing:.08em;color:rgba(255,255,255,.85);font-weight:800;margin-top:3px}
+.bk-night-who{margin-top:8px;font-size:11.5px;color:#fecaca;text-align:center;overflow-wrap:anywhere}
+.bk-night2.free .bk-night-who{color:#bbf7d0}
+.bk-fresh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px;font-size:11px;color:#cfe3d6;line-height:1.45}
+.bk-fresh .after{flex:none;font-weight:900;color:#4ade80;border:1px solid rgba(74,222,128,.6);background:rgba(22,163,74,.18);padding:4px 10px;border-radius:999px;font-size:10px;letter-spacing:.05em}
+@media(max-width:380px){.bk-group{grid-template-columns:54px minmax(0,1fr);gap:6px;padding:8px}.bk-chips{gap:5px}.bk-chip .h{font-size:12px}.bk-glabel .rg{font-size:9.5px}}
+
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -998,7 +1044,7 @@ html[data-mode="light"] .bk-slot.booked .st{color:#b3402e}
       <button class="btn dark" id="bkSaveBtn">Save booking</button>
     </div>
   </div>
-  <div class="bk-table" id="bkTable" aria-label="Booking timetable"></div>
+  <div class="bk-table bk-wrap" id="bkTable" aria-label="Booking timetable"></div>
   <div class="bk-list" id="bkList"></div>
   <p class="hint" id="bkSyncStatus" style="margin-top:14px"></p>
   <div class="addrow"><button class="btn ghost" id="bkSyncBtn">↻ Sync bookings now</button></div>
@@ -3229,34 +3275,60 @@ window.__bookingScheduleSync=bkScheduleSync;
 function bkSelectedDate(){return $("bkDate").value||todayStr();}
 function bkShiftDate(ds,days){var p=ds.split("-");var d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]+days));return d.toISOString().slice(0,10);}
 
-function bkSlotLabel(h){function f(x){x=((x%24)+24)%24;var ap=x>=12?"PM":"AM";return (x%12||12)+" "+ap;}return f(h)+"–"+f(h+1);}
+
+function bkHourLabel(h){h=((h%24)+24)%24;return (h%12||12)+" "+(h>=12?"PM":"AM");}
 function bkRenderTable(date,all){
   var el=$("bkTable");if(!el)return;
   var p=date.split("-");var base=Date.UTC(+p[0],+p[1]-1,+p[2])/60000;
   var active=all.filter(function(b){return b.status!=="cancelled";});
-  var rows="";
-  for(var h=0;h<30;h++){
-    if(h===24)rows+='<div class="bk-night">🌙 Night continuation · 12 AM–6 AM next morning · same booking date ('+esc(fmtDate(date))+')</div>';
-    var s=base+h*60,e=s+60;
-    var hit=null;
-    for(var i=0;i<active.length;i++){var a=bkAbs(active[i]);if(s<a[1]&&a[0]<e){hit=active[i];break;}}
-    if(hit){
-      rows+='<div class="bk-slot booked"><span class="t">'+bkSlotLabel(h)+'</span><span class="st">Booked</span><span class="who"><b>'+esc(hit.customer)+'</b> · '+esc(hit.sport)+'</span>'+bkCallLink(hit)+'</div>';
-    }else{
-      var start=String(h%24).padStart(2,"0")+":00";
-      rows+='<div class="bk-slot free" data-bk-slot="'+start+'" data-bk-next="'+(h>=24?1:0)+'" title="Tap to add booking at this time"><span class="t">'+bkSlotLabel(h)+'</span><span class="st">Free</span><span class="who">'+(h>=24?"Tap to book next morning":"Tap to book")+'</span><span></span></div>';
-    }
+  function hitAt(h){var s=base+h*60,e=s+60;for(var i=0;i<active.length;i++){var a=bkAbs(active[i]);if(s<a[1]&&a[0]<e)return active[i];}return null;}
+  var groups=[
+    {icon:"🌙",range:"12 AM – 7 AM",name:"EARLY MORNING",hours:[0,1,2,3,4,5,6,7]},
+    {icon:"☀️",range:"8 AM – 3 PM",name:"MORNING / AFTERNOON",hours:[8,9,10,11,12,13,14,15]},
+    {icon:"🌇",range:"4 PM – 11 PM",name:"EVENING",hours:[16,17,18,19,20,21,22,23]}
+  ];
+  var html='<div class="bk-head2"><div class="bk-title">Booking Timetable</div><div class="bk-date2"><span>🗓 <b>'+esc(fmtDate(date))+'</b></span><span>🕐 12:00 AM — 12:00 AM next day</span><span><b>24 HOURS</b></span></div></div>';
+  html+='<div class="bk-statusbar"><span>STATUS</span><span class="bk-pill free">● FREE</span><span class="bk-pill booked">● BOOKED</span><span>Tap a green slot to book</span></div>';
+  groups.forEach(function(g){
+    html+='<div class="bk-group"><div class="bk-glabel"><span class="ic">'+g.icon+'</span><span class="rg">'+g.range+'</span><span class="nm">'+g.name+'</span></div><div class="bk-chips">';
+    g.hours.forEach(function(h){
+      var hit=hitAt(h);
+      if(hit){
+        html+='<div class="bk-chip booked" title="'+esc(hit.customer)+' · '+esc(hit.sport)+'"><span class="h">'+bkHourLabel(h)+'</span><span class="dot"></span><span class="s">BOOKED</span></div>';
+      }else{
+        var start=String(h).padStart(2,"0")+":00";
+        html+='<button type="button" class="bk-chip free" data-bk-slot="'+start+'" aria-label="Book '+bkHourLabel(h)+'"><span class="h">'+bkHourLabel(h)+'</span><span class="dot"></span><span class="s">FREE</span></button>';
+      }
+    });
+    html+='</div></div>';
+  });
+  var ns=base+23*60,ne=base+30*60,covered=0,nightHits=[];
+  active.forEach(function(b){var a=bkAbs(b);var s=Math.max(a[0],ns),e=Math.min(a[1],ne);if(e>s){covered+=e-s;if(nightHits.indexOf(b)<0)nightHits.push(b);}});
+  var nState=covered>=420?"booked":(covered>0?"part":"free");
+  var nLabel=nState==="booked"?"● BOOKED":(nState==="part"?"● PARTLY BOOKED":"● FREE");
+  var next=bkShiftDate(date,1);
+  html+='<div class="bk-night2'+(nState==="free"?" free":"")+'"><div class="bk-night-top"><span class="moon">🌙</span><span class="nt">NIGHT BOOKING<small>CONTINUOUS BLOCK</small></span><span class="bk-pill '+(nState==="free"?"free":"booked")+'">'+nLabel+'</span></div>';
+  html+='<div class="bk-night-block"'+(nState==="free"?' data-bk-night="1" role="button" aria-label="Book night 11 PM to 6 AM"':'')+'><div class="big">11 PM &nbsp;—&nbsp; 🌙 &nbsp;—&nbsp; 6 AM</div><div class="sm">ONE CONTINUOUS BOOKING · ACROSS MIDNIGHT · '+esc(fmtDate(date))+' → '+esc(fmtDate(next))+'</div></div>';
+  if(nightHits.length){
+    html+='<div class="bk-night-who">'+nightHits.map(function(b){return esc(b.customer)+" ("+bkFmtTime(b.start)+" – "+bkFmtTime(b.end)+")";}).join(" · ")+'</div>';
+  }else{
+    html+='<div class="bk-night-who">Tap the green block to book the full night</div>';
   }
-  el.innerHTML='<div class="bk-table-head">🗓 Timetable · '+esc(fmtDate(date))+'<span class="bk-legend"><span><span class="bk-dot free"></span>Free</span><span><span class="bk-dot booked"></span>Booked</span></span><span class="bk-table-sub">Booking day 12 AM – 12 AM next day · night booking can continue till 6 AM next morning</span></div>'+rows;
-  Array.prototype.forEach.call(el.querySelectorAll("[data-bk-slot]"),function(row){
-    row.onclick=function(){
-      if(row.dataset.bkNext==="1"){$("bkDate").value=bkShiftDate(date,1);renderBookings();toast("Next morning — booking date "+fmtDate(bkSelectedDate()));}
+  html+='<div class="bk-fresh"><span class="after">✓ AFTER 6 AM</span><span>Fresh booking starts — book your slot from 6 AM onwards on '+esc(fmtDate(next))+'.</span></div></div>';
+  el.innerHTML=html;
+  Array.prototype.forEach.call(el.querySelectorAll("[data-bk-slot]"),function(chip){
+    chip.onclick=function(){
       showBkForm(null);
-      var st=row.dataset.bkSlot;var eh=(bkMins(st)/60+1)%24;
+      var st=chip.dataset.bkSlot;var eh=(bkMins(st)/60+1)%24;
       $("bkStart").value=st;$("bkEnd").value=String(eh).padStart(2,"0")+":00";bkUpdateHint();
       $("bkForm").scrollIntoView({behavior:"smooth",block:"start"});
     };
   });
+  var nb=el.querySelector("[data-bk-night]");
+  if(nb)nb.onclick=function(){
+    showBkForm(null);$("bkStart").value="23:00";$("bkEnd").value="06:00";bkUpdateHint();
+    $("bkForm").scrollIntoView({behavior:"smooth",block:"start"});
+  };
 }
 function renderBookings(){
   bkRenderBookedByOptions($("bkBookedBy")?$("bkBookedBy").value:"Abdul");
