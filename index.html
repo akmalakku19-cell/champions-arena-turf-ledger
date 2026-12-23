@@ -891,7 +891,7 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
     <div class="stat"><div class="l">Total expense</div><div class="v red" id="stExpense">₹0</div><div class="muted">excl. working fee</div></div>
     <div class="stat"><div class="l">Gross profit</div><div class="v" id="stGross">₹0</div><div class="muted">income − expenses</div></div>
     <div class="stat"><div class="l">Working fee (10%)</div><div class="v red" id="stFee">₹0</div><div class="muted" id="stFeeFrom">—</div></div>
-    <div class="stat"><div class="l">Net profit</div><div class="v green" id="stNet">₹0</div><div class="muted">after working fee</div></div>
+    <div class="stat"><div class="l">Net profit</div><div class="v green" id="stNet">₹0</div><div class="muted" id="stNetNote">after working fee</div></div>
     <div class="stat"><div class="l">Cash balance</div><div class="v amber" id="stCash">₹0</div></div>
     <div class="stat"><div class="l">Bank balance</div><div class="v bluet" id="stBank">₹0</div></div>
     <div class="stat"><div class="l">Entries</div><div class="v" id="stCount">0</div></div>
@@ -970,7 +970,7 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
 <section class="view" id="view-share">
   <div class="card" style="margin-top:0"><h2>Partner profit sharing</h2>
     <div id="shareBreakdown" class="hint" style="white-space:pre-line"></div>
-    <p class="hint">Partner shares are calculated on net profit after the working fee. Add partners with their share % — the distribution updates automatically.</p>
+    <p class="hint">Working fee (10%) calculates at month end only — before the last day of the current month it stays ₹0. Partner shares are calculated on net profit after the working fee. Add partners with their share % — the distribution updates automatically.</p>
     <div id="partnerList" style="margin-top:12px"></div>
     <div class="inline-form">
       <input class="inp" id="partnerName" placeholder="Partner name">
@@ -1438,30 +1438,72 @@ function periodRange(mode,from,to){
 }
 function inRange(e,r){return e.date>=r.from&&e.date<=r.to;}
 function isWorkingFeeEntry(e){return e.type==="expense"&&/10%\s*deduction|working fee/i.test(e.notes||"");}
-/* Working fee rule: fee = 10% of gross profit (income - expenses excl. fee).
-   If period bank balance before fee covers the FULL fee, take it all from bank;
-   otherwise take the FULL fee from cash (never split). A manually recorded
-   fee entry (e.g. November book entry) is used as-is, never double-counted.
+/* Working fee rule: fee = 10% of each month's gross profit
+   (income - expenses excl. fee), calculated ONLY at month end.
+   Current month before its last day: fee is ₹0 — dashboard, share,
+   report, net and cash/bank balances do not debit it; normal expenses
+   still debit cash/bank as entered. On the last day of the month, and
+   for past months, the fee applies. If that month's bank balance before
+   fee covers the FULL fee, take it all from bank; otherwise take the
+   FULL fee from cash (never split). A manually recorded fee entry
+   (e.g. November book entry) is used as-is for its month, never
+   double-counted. Multi-month periods sum each completed month's fee
+   and leave the current incomplete month at ₹0 until its last day.
    t.exp = expenses excl. fee; t.cashExp/t.bankExp = total out incl. fee. */
+function monthEndStr(key){
+  var y=+key.slice(0,4),m=+key.slice(5,7);
+  return key+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0");
+}
+function workingFeeDue(key,today){
+  today=today||todayStr();
+  var cur=today.slice(0,7);
+  if(key<cur)return true;          /* past month: month has ended */
+  if(key>cur)return false;         /* future month: not yet */
+  return today===monthEndStr(key); /* current month: only on last day */
+}
 function totals(list,noFee){
   var t={inc:0,exp:0,cashInc:0,bankInc:0,cashExp:0,bankExp:0,cashExpExclFee:0,bankExpExclFee:0,
-    fee:0,feeCash:0,feeBank:0,feeManual:false,feeFrom:null,count:list.length};
+    fee:0,feeCash:0,feeBank:0,feeAuto:0,feeCashAuto:0,feeBankAuto:0,feeManualAmt:0,
+    feeManual:false,feeFrom:null,feePending:false,feePendingDate:"",feeMonths:[],count:list.length};
+  var months={};
   list.forEach(function(e){var c=+e.cash||0,b=+e.bank||0;
-    if(e.type==="income"){t.inc+=c+b;t.cashInc+=c;t.bankInc+=b;}
-    else if(isWorkingFeeEntry(e)){t.feeManual=true;t.fee+=c+b;t.feeCash+=c;t.feeBank+=b;}
-    else{t.exp+=c+b;t.cashExpExclFee+=c;t.bankExpExclFee+=b;}});
+    var key=/^\d{4}-\d{2}/.test(e.date||"")?e.date.slice(0,7):todayStr().slice(0,7);
+    var mb=months[key]||(months[key]={inc:0,exp:0,bankInc:0,bankExpExclFee:0,manual:false});
+    if(e.type==="income"){t.inc+=c+b;t.cashInc+=c;t.bankInc+=b;mb.inc+=c+b;mb.bankInc+=b;}
+    else if(isWorkingFeeEntry(e)){mb.manual=true;t.feeManualAmt+=c+b;t.fee+=c+b;t.feeCash+=c;t.feeBank+=b;}
+    else{t.exp+=c+b;t.cashExpExclFee+=c;t.bankExpExclFee+=b;mb.exp+=c+b;mb.bankExpExclFee+=b;}});
   t.gross=t.inc-t.exp;
   if(noFee){ /* raw single-day view: recorded fee counts as a normal expense, no auto fee */
     t.exp+=t.fee;t.cashExpExclFee+=t.feeCash;t.bankExpExclFee+=t.feeBank;
-    t.fee=0;t.feeCash=0;t.feeBank=0;t.feeManual=false;t.gross=t.inc-t.exp;
-  }else if(!t.feeManual&&t.gross>0){
-    t.fee=Math.round(t.gross*0.10);
-    if(t.bankInc-t.bankExpExclFee>=t.fee)t.feeBank=t.fee;else t.feeCash=t.fee;
+    t.fee=0;t.feeCash=0;t.feeBank=0;t.feeManualAmt=0;t.gross=t.inc-t.exp;
+  }else{
+    Object.keys(months).sort().forEach(function(key){
+      var mb=months[key];
+      if(mb.manual)return; /* recorded fee for this month already counted */
+      var grossM=mb.inc-mb.exp;
+      if(grossM<=0)return;
+      if(!workingFeeDue(key)){
+        t.feePending=true;
+        var end=monthEndStr(key);
+        if(!t.feePendingDate||end<t.feePendingDate)t.feePendingDate=end;
+        return;
+      }
+      var feeM=Math.round(grossM*0.10),fromBank=mb.bankInc-mb.bankExpExclFee>=feeM;
+      t.fee+=feeM;t.feeAuto+=feeM;
+      if(fromBank){t.feeBank+=feeM;t.feeBankAuto+=feeM;}
+      else{t.feeCash+=feeM;t.feeCashAuto+=feeM;}
+      t.feeMonths.push({month:key,date:monthEndStr(key),fee:feeM,
+        cash:fromBank?0:feeM,bank:fromBank?feeM:0,from:fromBank?"Bank":"Cash"});
+    });
   }
-  t.feeFrom=t.fee?(t.feeBank>=t.feeCash?"Bank":"Cash"):null;
+  t.feeManual=t.feeManualAmt>0&&t.feeAuto===0;
+  t.feeFrom=t.fee?(t.feeBank>0&&t.feeCash>0?"Bank + Cash":(t.feeBank>0?"Bank":"Cash")):null;
   t.net=t.gross-t.fee;
   t.cashExp=t.cashExpExclFee+t.feeCash;t.bankExp=t.bankExpExclFee+t.feeBank;
   t.cashBal=t.cashInc-t.cashExp;t.bankBal=t.bankInc-t.bankExp;return t;
+}
+function feePendingNote(t){
+  return t&&t.feePending?("calculates month end"+(t.feePendingDate?" · "+fmtDate(t.feePendingDate):"")):"";
 }
 function avgDailySales(){
   var inc=state.entries.filter(function(e){return e.type==="income";});
@@ -1615,7 +1657,7 @@ function rowBars(el,map,cls,emptyMsg){
   }).join("");
 }
 function catMap(list,type){var m={};list.filter(function(e){return e.type===type;}).forEach(function(e){var cat=(type==="expense"&&isWorkingFeeEntry(e))?"Working fee":e.category;m[cat]=(m[cat]||0)+(+e.cash||0)+(+e.bank||0);});return m;}
-function expenseCatMap(list,t){var m=catMap(list,"expense");if(t&&!t.feeManual&&t.fee>0)m["Working fee"]=(m["Working fee"]||0)+t.fee;return m;}
+function expenseCatMap(list,t){var m=catMap(list,"expense");if(t&&t.feeAuto>0)m["Working fee"]=(m["Working fee"]||0)+t.feeAuto;return m;}
 
 /* ---------- calendar ---------- */
 var calCursor=(function(){var p=todayStr().split("-");return{y:+p[0],m:+p[1]};})();
@@ -1857,7 +1899,7 @@ function summaryText(r){
   var lines=["🏟️ CHAMPIONS ARENA — Turf Ledger Report","Period: "+r.label,"",
     "Total income: "+inr(t.inc),"Total expense (excl. working fee): "+inr(t.exp),
     "Gross profit: "+inr(t.gross),
-    "Less: Working fee (10%)"+(t.fee?" from "+t.feeFrom:"")+": "+inr(t.fee),
+    "Less: Working fee (10%)"+(t.fee?" from "+t.feeFrom:(t.feePending?" — calculates month end ("+fmtDate(t.feePendingDate)+")":""))+": "+inr(t.fee),
     "Net profit: "+inr(t.net),"",
     "Cash balance: "+inr(t.cashBal)+" (in "+inr(t.cashInc)+" / out "+inr(t.cashExp)+" incl. working fee)",
     "Bank balance: "+inr(t.bankBal)+" (in "+inr(t.bankInc)+" / out "+inr(t.bankExp)+" incl. working fee)",
@@ -1919,7 +1961,7 @@ function reportLines(r){
     "Total income: Rs. "+Math.round(t.inc).toLocaleString("en-IN"),
     "Total expense (excl. working fee): Rs. "+Math.round(t.exp).toLocaleString("en-IN"),
     "Gross profit: Rs. "+Math.round(t.gross).toLocaleString("en-IN"),
-    "Less: Working fee (10%)"+(t.fee?" from "+t.feeFrom:"")+": Rs. "+Math.round(t.fee).toLocaleString("en-IN"),
+    "Less: Working fee (10%)"+(t.fee?" from "+t.feeFrom:(t.feePending?" - calculates month end ("+fmtDate(t.feePendingDate)+")":""))+": Rs. "+Math.round(t.fee).toLocaleString("en-IN"),
     "Net profit: Rs. "+Math.round(t.net).toLocaleString("en-IN"),"",
     "Cash balance: Rs. "+Math.round(t.cashBal).toLocaleString("en-IN")+" (in "+Math.round(t.cashInc).toLocaleString("en-IN")+" / out "+Math.round(t.cashExp).toLocaleString("en-IN")+")",
     "Bank balance: Rs. "+Math.round(t.bankBal).toLocaleString("en-IN")+" (in "+Math.round(t.bankInc).toLocaleString("en-IN")+" / out "+Math.round(t.bankExp).toLocaleString("en-IN")+")",
@@ -1993,8 +2035,8 @@ function reportData(r){
     .map(function(k,i){return{name:k,value:cmap[k],pct:catTotal?cmap[k]/catTotal*100:0,color:REPORT_COLORS[i%REPORT_COLORS.length]};});
   var expenses=list.filter(function(e){return e.type==="expense";}).map(function(e){
     return isWorkingFeeEntry(e)?{date:e.date,category:"Working fee",cash:e.cash,bank:e.bank,notes:e.notes}:e;});
-  if(!t.feeManual&&t.fee>0)expenses.push({date:reportDs(end),category:"Working fee",cash:t.feeCash,bank:t.feeBank,
-    notes:"Working fee (10% of gross profit) — calculated, from "+t.feeFrom});
+  (t.feeMonths||[]).forEach(function(fm){expenses.push({date:fm.date,category:"Working fee",cash:fm.cash,bank:fm.bank,
+    notes:"Working fee (10% of gross profit) — calculated at month end, from "+fm.from});});
   var partners=(state.partners||[]).map(function(p){return{name:p.name,share:+p.share||0,amount:t.net*(+p.share||0)/100};});
   var partnerTotalShare=partners.reduce(function(s,p){return s+p.share;},0);
   var peak=buckets.slice().sort(function(a,b){return b.inc-a.inc;})[0]||{inc:0,label:"—"};
@@ -2180,12 +2222,12 @@ function reportPreviewHtml(d){
       '<section class="rp-kpis">'+
         '<div class="rp-kpi"><div class="l">Total Income</div><div class="v">'+inr(t.inc)+'</div><div class="s">Cash '+inr(t.cashInc)+' · Bank '+inr(t.bankInc)+'</div></div>'+
         '<div class="rp-kpi exp"><div class="l">Total Expense</div><div class="v">'+inr(t.exp)+'</div><div class="s">Excl. working fee</div></div>'+
-        '<div class="rp-kpi net"><div class="l">Net Profit</div><div class="v">'+inr(t.net)+'</div><div class="s">After working fee · margin '+d.margin.toFixed(1)+'%</div></div>'+
+        '<div class="rp-kpi net"><div class="l">Net Profit</div><div class="v">'+inr(t.net)+'</div><div class="s">'+(t.feePending&&!t.fee?'Before working fee · calculates month end':'After working fee')+' · margin '+d.margin.toFixed(1)+'%</div></div>'+
         '<div class="rp-kpi avg"><div class="l">Avg Daily Sales</div><div class="v">'+inr(d.avgDaily)+'</div><div class="s">Across '+d.span+' day'+(d.span===1?"":"s")+'</div></div>'+
       '</section>'+
       '<section class="rp-card" style="padding:14px 18px"><div style="display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;color:#46554a">'+
         '<span>Gross profit <b style="color:#17211b">'+inr(t.gross)+'</b></span>'+
-        '<span>Less: Working fee (10%) <b style="color:#b3402e">−'+inr(t.fee)+'</b>'+(t.fee?' from <b style="color:#17211b">'+t.feeFrom+'</b>':'')+'</span>'+
+        '<span>Less: Working fee (10%) <b style="color:#b3402e">−'+inr(t.fee)+'</b>'+(t.fee?' from <b style="color:#17211b">'+t.feeFrom+'</b>':(t.feePending?' · calculates month end ('+fmtDate(t.feePendingDate)+')':''))+'</span>'+
         '<span>Net profit <b style="color:#15936b">'+inr(t.net)+'</b></span></div></section>'+
       '<section class="rp-card"><h3>Income vs Expense — '+(d.mode==="day"?"Daily":d.mode==="week"?"Weekly":"Monthly")+' Trend</h3><div class="sub">'+esc(d.periodText)+'</div>'+
         '<div class="rp-legend"><span><span style="color:#15936b">●</span> Income</span><span><span style="color:#d95d52">●</span> Expense</span><span><span style="color:#d9a94a">- -</span> Avg Income ('+inr(d.avgIncome)+')</span></div>'+
@@ -2196,7 +2238,7 @@ function reportPreviewHtml(d){
       '</div>'+
       reportCalendarHtml(d)+
       partnerSection+
-      '<section class="rp-card"><h3>Expense Description</h3><div class="sub">All '+d.expenses.length+' expense entr'+(d.expenses.length===1?"y":"ies")+' in this period'+((!t.feeManual&&t.fee>0)?' (incl. calculated working fee)':'')+'</div>'+
+      '<section class="rp-card"><h3>Expense Description</h3><div class="sub">All '+d.expenses.length+' expense entr'+(d.expenses.length===1?"y":"ies")+' in this period'+((t.feeAuto>0)?' (incl. calculated working fee)':'')+'</div>'+
         (d.expenses.length?'<div class="rp-tablewrap"><table class="rp-table"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Cash (₹)</th><th class="num">Bank (₹)</th></tr></thead><tbody>'+rows+'</tbody>'+
           '<tfoot><tr><td colspan="3">TOTAL (EXPENSES + WORKING FEE)</td><td class="num">'+inr(t.cashExp)+'</td><td class="num">'+inr(t.bankExp)+'</td></tr></tfoot></table></div>'
           :'<div class="rp-empty">No expenses recorded in this period.</div>')+
@@ -2363,7 +2405,7 @@ function corporatePdfBlob(d,logoBase64){
   });
   /* Profit breakdown strip: gross -> working fee -> net */
   rect(M,ky-34,CW,24,"#f7f3e3","#e3d5a8",0.7);
-  text("Gross profit "+pdfMoney(t.gross)+"    Less: Working fee (10%) "+pdfMoney(t.fee)+(t.fee?" from "+t.feeFrom:"")+"    Net profit "+pdfMoney(t.net),
+  text("Gross profit "+pdfMoney(t.gross)+"    Less: Working fee (10%) "+pdfMoney(t.fee)+(t.fee?" from "+t.feeFrom:(t.feePending?" (calculates month end)":""))+"    Net profit "+pdfMoney(t.net),
     PW/2,ky-26,9.5,"#17211b",true,"center",CW-16);
   /* Line chart card */
   var cy=ky-214;
@@ -2536,7 +2578,7 @@ function corporatePdfBlob(d,logoBase64){
     if(logoBase64||typeof document!=="undefined")ops.push("q 42 0 0 42 "+M+" "+(PH-58)+" cm /Logo Do Q");
     text("Partner Profit Sharing",92,PH-34,20,"#ffffff",true,"left",340);
     text(d.periodText+" | Share of net profit "+pdfMoney(t.net),92,PH-53,9,"#d7e5da",false,"left",400);
-    text("Gross profit "+pdfMoney(t.gross)+"  -  Working fee (10%) "+pdfMoney(t.fee)+(t.fee?" from "+t.feeFrom:"")+"  =  Net profit "+pdfMoney(t.net),
+    text("Gross profit "+pdfMoney(t.gross)+"  -  Working fee (10%) "+pdfMoney(t.fee)+(t.fee?" from "+t.feeFrom:(t.feePending?" (calculates month end)":""))+"  =  Net profit "+pdfMoney(t.net),
       M,PH-92,10.5,"#17211b",true,"left",CW);
     var py=PH-122;
     rect(M,py-7,CW,24,"#17211b");
@@ -2569,7 +2611,7 @@ function corporatePdfBlob(d,logoBase64){
     rect(0,PH-72,PW,72,"#0a100d");rect(0,PH-75,PW,3,"#d9a94a");
     if(logoBase64||typeof document!=="undefined")ops.push("q 42 0 0 42 "+M+" "+(PH-58)+" cm /Logo Do Q");
     text("Expense Description",92,PH-34,20,"#ffffff",true,"left",330);
-    text(d.periodText+" | All "+rows.length+" expense entries"+((!t.feeManual&&t.fee>0)?" (incl. calculated working fee)":""),92,PH-53,9,"#d7e5da",false,"left",430);
+    text(d.periodText+" | All "+rows.length+" expense entries"+((t.feeAuto>0)?" (incl. calculated working fee)":""),92,PH-53,9,"#d7e5da",false,"left",430);
     var y=PH-104;
     rect(M,y-7,CW,24,"#17211b");
     text("DATE",M+10,y,8,"#ffffff",true);text("CATEGORY",M+92,y,8,"#ffffff",true);
@@ -2786,7 +2828,10 @@ function renderAll(){
   $("stIncome").textContent=inr(t.inc);$("stExpense").textContent=inr(t.exp);
   $("stGross").textContent=inr(t.gross);$("stGross").className="v "+(t.gross<0?"red":"green");
   $("stFee").textContent=inr(t.fee);
-  $("stFeeFrom").textContent=t.fee?("from "+t.feeFrom+(t.feeManual?" · recorded":" · auto")):"no fee this period";
+  var feeWait=t.feePending||(r.from<=todayStr()&&r.to>=todayStr()&&!workingFeeDue(todayStr().slice(0,7)));
+  $("stFeeFrom").textContent=t.fee?("from "+t.feeFrom+(t.feeManual?" · recorded":(t.feeManualAmt>0?" · recorded + auto":" · auto"))+(feeWait?" · current month calculates month end":""))
+    :(feeWait?("calculates month end · "+fmtDate(monthEndStr(todayStr().slice(0,7)))):"no fee this period");
+  $("stNetNote").textContent=feeWait&&!t.fee?"before working fee · month end":"after working fee";
   $("stNet").textContent=inr(t.net);$("stNet").className="v "+(t.net<0?"red":"green");
   $("stCash").textContent=inr(t.cashBal);$("stBank").textContent=inr(t.bankBal);$("stCount").textContent=t.count;
   /* trend: last 7 income days in period */
@@ -2840,7 +2885,7 @@ function renderAnalyst(t,all,list,r){
   var ins=[];
   if(!list.length)ins.push("No activity in the selected period ("+esc(r.label)+"). Add an entry with the ＋ button or choose another period.");
   else{
-    ins.push(esc(r.label)+" gross profit is <b>"+inr(t.gross)+"</b> ("+inr(t.inc)+" income − "+inr(t.exp)+" expenses). Working fee (10%) <b>"+inr(t.fee)+"</b>"+(t.fee?" from "+t.feeFrom:"")+" leaves net profit <b>"+inr(t.net)+"</b> for partners.");
+    ins.push(esc(r.label)+" gross profit is <b>"+inr(t.gross)+"</b> ("+inr(t.inc)+" income − "+inr(t.exp)+" expenses). Working fee (10%) <b>"+inr(t.fee)+"</b>"+(t.fee?" from "+t.feeFrom:"")+(t.feePending?" — current month fee calculates month end ("+fmtDate(t.feePendingDate)+"), so it is ₹0 for now":"")+" leaves net profit <b>"+inr(t.net)+"</b> for partners.");
     var ec=catMap(list,"expense");delete ec["Working fee"];
     var top=Object.keys(ec).sort(function(a,b){return ec[b]-ec[a];})[0];
     if(top)ins.push("Biggest expense category: <b>"+esc(top)+"</b> at "+inr(ec[top])+".");
@@ -2852,7 +2897,7 @@ function renderAnalyst(t,all,list,r){
 function renderShare(t,r){
   $("shareBreakdown").textContent=
     "Gross profit (income − expenses): "+inr(t.gross)+"\n"+
-    "Less: Working fee (10%)"+(t.fee?" from "+t.feeFrom:"")+": −"+inr(t.fee)+"\n"+
+    "Less: Working fee (10%)"+(t.fee?" from "+t.feeFrom:"")+": −"+inr(t.fee)+(t.feePending?" (current month calculates month end · "+fmtDate(t.feePendingDate)+")":"")+"\n"+
     "Net profit for partners: "+inr(t.net);
   var totalShare=state.partners.reduce(function(s,p){return s+(+p.share||0);},0);
   $("partnerList").innerHTML=state.partners.length?state.partners.map(function(p){
