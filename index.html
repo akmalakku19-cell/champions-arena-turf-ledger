@@ -75,6 +75,12 @@ main{padding:18px 16px 8px}
 .day.today{outline:2px solid var(--accent);color:var(--ink)}
 .day.has{background:#e3f2e7;color:var(--ink)}
 .day.blank{visibility:hidden}
+.day{position:relative}
+.day.top{background:linear-gradient(160deg,rgba(245,197,66,.38),rgba(245,197,66,.16));border:2px solid #f5c542;color:#fff;box-shadow:0 0 12px rgba(245,197,66,.45)}
+.day.top small{color:#ffd95e}
+.day .top-star{position:absolute;top:1px;right:4px;font-size:12px;color:#f5c542;line-height:1;text-shadow:0 0 6px rgba(245,197,66,.8)}
+html[data-mode="light"] .day.top{background:#fff3c4;border-color:#d9a400;color:#5c4300}html[data-mode="light"] .day.top small{color:#8a6500}
+.cal-top{color:#f5c542;font-weight:800}
 .cal-foot{text-align:right;color:var(--muted);margin-top:12px}.cal-foot b{color:var(--ink)}
 .splash{position:relative;border-radius:18px;overflow:hidden;margin-top:16px;color:#fff;text-align:center}
 .splash img.bg{width:100%;height:210px;object-fit:cover;display:block;filter:brightness(.55)}
@@ -933,7 +939,7 @@ html[data-mode="light"] .staff-cal .staff-day.has-att{color:#fff}
   <div class="card"><h2>Daily income calendar</h2>
     <div class="cal-head"><button class="navbtn" id="calPrev" aria-label="Previous month">‹</button><b id="calTitle"></b><button class="navbtn" id="calNext" aria-label="Next month">›</button></div>
     <div class="cal" id="calGrid"></div>
-    <div class="cal-foot">Avg/day this month: <b id="calAvg">₹0</b></div>
+    <div class="cal-foot"><span class="cal-top" id="calTop"></span><br>Avg/day this month: <b id="calAvg">₹0</b></div>
     <div id="dayDetail"></div>
   </div>
   <div class="card blue-top"><h2>📄 Report</h2>
@@ -1698,16 +1704,19 @@ function renderCalendar(){
   var perDay={};state.entries.filter(function(e){return e.type==="income";}).forEach(function(e){perDay[e.date]=(perDay[e.date]||0)+(+e.cash||0)+(+e.bank||0);});
   var html=["S","M","T","W","T","F","S"].map(function(d){return '<div class="dow">'+d+'</div>';}).join("");
   for(var i=0;i<firstDow;i++)html+='<div class="day blank"></div>';
-  var monthTotal=0;
+  var monthTotal=0,topAmt=0,topDay=0;
+  for(var td=1;td<=days;td++){var tds=y+"-"+String(m).padStart(2,"0")+"-"+String(td).padStart(2,"0");var tamt=perDay[tds]||0;if(tamt>topAmt){topAmt=tamt;topDay=td;}}
   for(var d=1;d<=days;d++){
     var ds=y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
     var amt=perDay[ds]||0;monthTotal+=amt;
-    html+='<button class="day'+(amt?" has":"")+(ds===today?" today":"")+'" data-day="'+ds+'">'+d+(amt?'<small>'+inr(amt)+'</small>':"")+'</button>';
+    var isTop=topAmt>0&&amt===topAmt;
+    html+='<button class="day'+(amt?" has":"")+(isTop?" top":"")+(ds===today?" today":"")+'" data-day="'+ds+'"'+(isTop?' title="Top sales day" aria-label="'+d+' top sales day '+inr(amt)+'"':"")+'>'+(isTop?'<span class="top-star">★</span>':"")+d+(amt?'<small>'+inr(amt)+'</small>':"")+'</button>';
   }
   $("calGrid").innerHTML=html;
   var isCurrent=(y+"-"+String(m).padStart(2,"0"))===today.slice(0,7);
   var denom=isCurrent?+today.slice(8):days;
   $("calAvg").textContent=inr(monthTotal/Math.max(1,denom));
+  var calTopEl=$("calTop");if(calTopEl)calTopEl.textContent=topAmt>0?("★ Top sales: "+topDay+" "+new Date(y,m-1,1).toLocaleDateString("en-IN",{month:"short"})+" · "+inr(topAmt)):"";
   Array.prototype.forEach.call($("calGrid").querySelectorAll("[data-day]"),function(b){
     b.onclick=function(){showDay(b.dataset.day);};
   });
