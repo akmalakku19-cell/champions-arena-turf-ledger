@@ -663,6 +663,7 @@ html[data-mode="light"] .bk-warn{color:#8c2b24;background:#fdeceb}
 #bookingWrap .bk-grid>div{min-width:0}
 #bookingWrap .inp{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 #bookingWrap input[type="time"],#bookingWrap input[type="date"]{-webkit-appearance:none;appearance:none;min-width:0;padding-left:8px;padding-right:8px;text-align:center}
+.time12{display:grid;grid-template-columns:1fr 1fr 1.05fr;gap:4px}.time12 select.inp{min-width:0;width:100%;padding-left:4px;padding-right:2px;text-align:center;text-align-last:center;font-weight:700}
 .bk-table{margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:linear-gradient(160deg,var(--panel2),var(--panel))}
 .bk-table-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:800;font-size:13px}
 .bk-legend{margin-left:auto;display:flex;gap:10px;font-size:11px;color:var(--muted);font-weight:700}
@@ -1193,8 +1194,8 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
         <select class="inp" id="bkSport"><option value="Football">⚽ Football</option><option value="Cricket">🏏 Cricket</option></select></div>
       <div><label class="fl" for="bkBookedBy">Booked by</label>
         <select class="inp" id="bkBookedBy"><option>Abdul</option><option>Jalal</option><option>Jezeel</option><option>Ziya</option></select></div>
-      <div><label class="fl" for="bkStart">Start time</label><input class="inp" id="bkStart" type="time" value="19:00"></div>
-      <div><label class="fl" for="bkEnd">End time</label><input class="inp" id="bkEnd" type="time" value="20:00"></div>
+      <div><span class="fl" id="bkStartLabel">Start time</span><input id="bkStart" type="hidden" value="19:00"><div class="time12" role="group" aria-labelledby="bkStartLabel"><select class="inp" id="bkStartHour" aria-label="Start time hour"></select><select class="inp" id="bkStartMinute" aria-label="Start time minute"></select><select class="inp" id="bkStartAmpm" aria-label="Start time AM or PM"><option value="AM">AM</option><option value="PM">PM</option></select></div></div>
+      <div><span class="fl" id="bkEndLabel">End time</span><input id="bkEnd" type="hidden" value="20:00"><div class="time12" role="group" aria-labelledby="bkEndLabel"><select class="inp" id="bkEndHour" aria-label="End time hour"></select><select class="inp" id="bkEndMinute" aria-label="End time minute"></select><select class="inp" id="bkEndAmpm" aria-label="End time AM or PM"><option value="AM">AM</option><option value="PM">PM</option></select></div></div>
     </div>
     <p class="hint" id="bkHoursHint"></p>
     <div class="bk-warn" id="bkWarn"></div>
@@ -3824,6 +3825,12 @@ function bkMins(t){var p=String(t).split(":");return (+p[0])*60+(+p[1]||0);}
 function bkHours(b){var d=bkMins(b.end)-bkMins(b.start);if(d<=0)d+=1440;return Math.round(d/60*100)/100;}
 function bkPhone10(v){var d=String(v||"").replace(/\D/g,"");if(d.length===12&&d.slice(0,2)==="91")d=d.slice(2);else if(d.length===11&&d.charAt(0)==="0")d=d.slice(1);return /^[6-9]\d{9}$/.test(d)?d:"";}
 function bkEndPlusHour(start){var m=(bkMins(start)+60)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");}
+function bkPad2(n){return String(n).padStart(2,"0");}
+function bk12To24(hour,minute,ampm){var h=(+hour)%12;if(ampm==="PM")h+=12;return bkPad2(h)+":"+bkPad2(+minute||0);}
+function bkSetTimeValue(id,value){var m=/^(\d{1,2}):(\d{2})$/.exec(String(value||""));if(!m)value="19:00",m=/^(\d{1,2}):(\d{2})$/.exec(value);var h=+m[1]%24,min=+m[2]%60;value=bkPad2(h)+":"+bkPad2(min);var hidden=$(id);if(hidden)hidden.value=value;var hs=$(id+"Hour"),ms=$(id+"Minute"),as=$(id+"Ampm");if(hs)hs.value=String(h%12||12);if(ms){if(!Array.prototype.some.call(ms.options,function(o){return +o.value===min;})){var o=document.createElement("option");o.value=String(min);o.textContent=bkPad2(min);ms.appendChild(o);}ms.value=String(min);}if(as)as.value=h>=12?"PM":"AM";return value;}
+function bkReadTimeSelects(id){return bkSetTimeValue(id,bk12To24($(id+"Hour").value,$(id+"Minute").value,$(id+"Ampm").value));}
+function bkInitTimeSelects(startId,endId,onChange){[startId,endId].forEach(function(id){var hs=$(id+"Hour"),ms=$(id+"Minute");if(!hs||!ms)return;hs.innerHTML="";for(var h=1;h<=12;h++){var o=document.createElement("option");o.value=String(h);o.textContent=String(h);hs.appendChild(o);}ms.innerHTML="";for(var min=0;min<60;min+=5){var mo=document.createElement("option");mo.value=String(min);mo.textContent=bkPad2(min);ms.appendChild(mo);}bkSetTimeValue(id,$(id).value);["Hour","Minute","Ampm"].forEach(function(part){$(id+part).onchange=function(){var v=bkReadTimeSelects(id);if(id===startId)bkSetTimeValue(endId,bkEndPlusHour(v));if(onChange)onChange();};});});}
+
 function bkFmtHours(h){return (Math.round(h*100)/100).toString().replace(/\.0+$/,"").replace(/(\.\d)0$/,"$1")+" hr";}
 function bkFmtTime(t){var m=bkMins(t),h=Math.floor(m/60)%24,mm=m%60,ap=h>=12?"PM":"AM",h12=h%12||12;return h12+":"+String(mm).padStart(2,"0")+" "+ap;}
 function bkFmtCreatedAt(ts){var n=Number(ts)||0;if(!n)return "";var d=new Date(n);if(isNaN(d.getTime()))return "";return d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"})+", "+d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"});}
@@ -4066,7 +4073,7 @@ function bkRenderTable(date,all){
     chip.onclick=function(){
       showBkForm(null);
       var st=chip.dataset.bkSlot;var eh=(bkMins(st)/60+1)%24;
-      $("bkStart").value=st;$("bkEnd").value=String(eh).padStart(2,"0")+":00";bkUpdateHint();
+      bkSetTimeValue("bkStart",st);bkSetTimeValue("bkEnd",String(eh).padStart(2,"0")+":00");bkUpdateHint();
     };
   });
 }
@@ -4170,8 +4177,8 @@ function showBkForm(b){
   $("bkPhone").value=b?b.phone:"";
   $("bkSport").value=b?b.sport:"Football";
   bkRenderBookedByOptions(b?b.bookedBy:"Abdul");
-  $("bkStart").value=b?b.start:"19:00";
-  $("bkEnd").value=b?b.end:"20:00";
+  bkSetTimeValue("bkStart",b?b.start:"19:00");
+  bkSetTimeValue("bkEnd",b?b.end:"20:00");
   $("bkFormDate").value=b?b.date:bkSelectedDate();
   $("bkFormDateHint").textContent=b?"Editing booking — change date/time here to reschedule.":"Booking for "+fmtDate(bkSelectedDate())+".";
   $("bkForm").classList.add("on");bkApplyTab();bkUpdateHint();
@@ -4212,7 +4219,7 @@ $("bkDate").onchange=function(){renderBookings();};
 $("bkPrevDay").onclick=function(){$("bkDate").value=bkShiftDate(bkSelectedDate(),-1);renderBookings();};
 $("bkNextDay").onclick=function(){$("bkDate").value=bkShiftDate(bkSelectedDate(),1);renderBookings();};
 $("bkToday").onclick=function(){$("bkDate").value=todayStr();renderBookings();};
-$("bkStart").onchange=function(){if($("bkStart").value)$("bkEnd").value=bkEndPlusHour($("bkStart").value);bkUpdateHint();};$("bkEnd").onchange=bkUpdateHint;
+bkInitTimeSelects("bkStart","bkEnd",bkUpdateHint);
 $("bkSyncBtn").onclick=function(){bkSyncNow(false);};
 $("bkSaveBtn").onclick=function(){
   var customer=$("bkCustomer").value.trim();
