@@ -557,6 +557,10 @@ main{padding:12px 12px 4px}.avg{font-size:13px;margin-bottom:8px}.grid2{gap:8px}
 .sheet{border-radius:20px 20px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px));border-top-width:1px}
 .toggle button{min-height:36px;border-radius:999px;font-size:13px}.sec{font-size:11px;margin:14px 0 6px}label.fl{font-size:12px;margin:8px 0 4px}
 .amt-box{border-radius:13px;padding:10px}.chip{padding:5px 9px;border-radius:999px;font-size:12px}
+#incCats .chip,#expCats .chip{padding:6px 6px 6px 11px;font-size:13px;max-width:100%;flex-wrap:wrap}
+#incCats .chip button,#expCats .chip button{width:auto;height:30px;min-height:30px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer}
+#incCats .chip button[data-cat-edit],#expCats .chip button[data-cat-edit]{display:inline-flex;align-items:center;justify-content:center;min-width:62px;white-space:nowrap;opacity:1;visibility:visible;background:var(--th-soft);border:1px solid var(--th-line);color:var(--th2)}
+#incCats .chip button[data-cat-del],#expCats .chip button[data-cat-del]{padding:0 7px}
 .staff-row{border-radius:13px;padding:10px 11px}.staff-days{min-width:64px;padding:5px 8px}.staff-days b{font-size:20px}.avatar{width:38px;height:38px}
 .day{min-height:42px;border-radius:10px}.staff-day{min-height:52px;border-radius:10px}
 .alertbox{border:1px solid rgba(217,169,74,.5);background:rgba(217,169,74,.10);border-radius:13px;padding:10px 12px;margin:0 0 10px;font-size:13px;line-height:1.5}
@@ -1078,7 +1082,7 @@ html[data-mode="light"] .staff-cal .staff-day.has-att{color:#fff}
   </div>
 
   <div class="card"><h2>Categories</h2>
-    <p class="hint">Tap ✎ on any category to rename it — even if it is used; old entries update automatically. Renaming to an existing name merges them. ✕ deletes only if the category is not used.</p>
+    <p class="hint">Tap <b>✎ Edit</b> on any category to rename it — even if it is used; old entries update automatically. Renaming to an existing name merges them. ✕ deletes only if the category is not used.</p>
     <p class="hint"><b>Income</b></p><div class="chips" id="incCats"></div>
     <div class="inline-form"><input class="inp" id="newIncCat" placeholder="New income category"><button class="btn ghost" id="addIncCat">Add</button></div>
     <p class="hint" style="margin-top:16px"><b>Expense</b></p><div class="chips" id="expCats"></div>
@@ -1444,7 +1448,7 @@ var DEFAULTS={entries:[],partners:[],bills:[],staff:[],notes:[],bookings:[],part
        expense:["Commission","Maintenance","Electricity","Staff / Salary","Water","Equipment","Other"]},
  settings:{pinHash:"",accent:"green",mode:"dark",lastBackup:"",faceIdCred:"",bookingSyncUrl:"",bookingSyncKey:""}};
 var state=load();
-function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.entries){var merged=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),s);normalizeStaffData(merged);normalizeExtraData(merged);return merged;}}catch(e){}return JSON.parse(JSON.stringify(DEFAULTS));}
+function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.entries){var before=JSON.stringify(s);var merged=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),s);normalizeStaffData(merged);normalizeExtraData(merged);if(JSON.stringify(merged)!==before){try{localStorage.setItem(KEY,JSON.stringify(merged));localStorage.setItem(KEY+".updatedAt",String(Date.now()));}catch(e2){}}return merged;}}catch(e){}return JSON.parse(JSON.stringify(DEFAULTS));}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(KEY+".updatedAt",String(Date.now()));}catch(e){toast("Storage full — export a backup");} if(window.__driveScheduleSync)window.__driveScheduleSync(); if(window.__bookingScheduleSync)window.__bookingScheduleSync();}
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -2758,6 +2762,8 @@ function normalizeExtraData(s){
      so it can be renamed (e.g. "Akmal salary" -> "Akmal"), even if it was
      created by an import/sync and never added to the category list. */
   if(!s.cats||typeof s.cats!=="object")s.cats={};
+  /* No auto-rename: category names (e.g. "Akmal salary") stay as-is until
+     Abdul renames them himself with the visible ✎ Edit button in Settings. */
   ["income","expense"].forEach(function(type){
     if(!Array.isArray(s.cats[type]))s.cats[type]=[];
     var seen={},clean=[];
@@ -2968,7 +2974,7 @@ function renderSettings(){
     el.innerHTML=cats.map(function(c){
       var used=catUseCount(type,c);
       return '<span class="chip">'+esc(c)+(used?' <small class="muted">('+used+')</small>':"")+
-        '<button type="button" data-cat-edit="'+type+'" data-cat="'+esc(c)+'" aria-label="Rename '+esc(c)+'" title="Rename">✎</button>'+
+        '<button type="button" data-cat-edit="'+type+'" data-cat="'+esc(c)+'" aria-label="Edit '+esc(c)+'" title="Edit">✎ Edit</button>'+
         '<button type="button" data-cat-del="'+type+'" data-cat="'+esc(c)+'" aria-label="Delete '+esc(c)+'" title="Delete">✕</button></span>';
     }).join("");
   }
