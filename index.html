@@ -684,6 +684,11 @@ input,select,textarea,.inp,.search{max-width:100%;min-width:0;box-sizing:border-
 .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center}
 .btn.block{display:flex}
 .bottomnav button{min-width:0}
+/* Ledger type filter */
+.ledger-filter{display:flex;gap:8px;margin:2px 0 4px}
+.ledger-filter button{flex:1;min-width:0;padding:9px 6px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-weight:800;font-size:13px;cursor:pointer}
+.ledger-filter button.on{background:var(--th-soft,rgba(16,185,129,.15));border-color:var(--th-line,rgba(52,211,153,.45));color:var(--ink)}
+.ledger-filter-sum{color:var(--muted);font-size:12px;font-weight:700;margin:6px 2px 2px}
 
 /* Dashboard booked list */
 .bk-booked-head{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 0;font-weight:900;font-size:16px}
@@ -814,6 +819,12 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
     <button class="btn redb" id="addExpenseBtn">＋ Expense</button>
   </div>
   <input class="search" id="searchBox" type="search" placeholder="Search category or note…">
+  <div class="ledger-filter" id="ledgerFilter" role="group" aria-label="Filter entries">
+    <button type="button" data-lfilter="all" class="on">All</button>
+    <button type="button" data-lfilter="income">Income</button>
+    <button type="button" data-lfilter="expense">Expense</button>
+  </div>
+  <div class="ledger-filter-sum" id="ledgerFilterSum"></div>
   <div id="ledgerList"></div>
 </section>
 
@@ -1503,15 +1514,21 @@ function bindEntryButtons(root){
       /* Deleting an income entry intentionally keeps staff attendance (safer); unmark it in Staff Register if needed. */
       state.entries=state.entries.filter(function(x){return x.id!==e.id;});save();renderAll();toast("Entry deleted");});};});
 }
+var ledgerTypeFilter="all";
 function renderLedger(){
   var q=($("searchBox").value||"").toLowerCase();
   var r=periodRange(period.mode,period.from,period.to);
-  var list=state.entries.filter(function(e){return inRange(e,r)&&(!q||(e.category+" "+(e.notes||"")).toLowerCase().indexOf(q)>-1);})
+  var base=state.entries.filter(function(e){return inRange(e,r)&&(!q||(e.category+" "+(e.notes||"")).toLowerCase().indexOf(q)>-1);});
+  var list=base.filter(function(e){return ledgerTypeFilter==="all"||e.type===ledgerTypeFilter;})
     .sort(function(a,b){return b.date.localeCompare(a.date);});
+  Array.prototype.forEach.call($("ledgerFilter").querySelectorAll("[data-lfilter]"),function(b){
+    b.classList.toggle("on",b.dataset.lfilter===ledgerTypeFilter);});
+  var bt=totals(base,true);
+  $("ledgerFilterSum").textContent=base.length?("Showing "+list.length+" of "+base.length+" entries · Income "+inr(bt.inc)+" · Expense "+inr(bt.exp)):"";
   if(!state.entries.length){
     $("ledgerList").innerHTML='<div class="big-empty"><h2>NO ENTRIES YET</h2><p>Log today\'s cash and bank activity to start the ledger.</p></div>';return;
   }
-  if(!list.length){$("ledgerList").innerHTML='<div class="empty">No entries in this period.</div>';return;}
+  if(!list.length){$("ledgerList").innerHTML='<div class="empty">No '+(ledgerTypeFilter==="all"?"entries":ledgerTypeFilter+" entries")+' in this period'+(q?" matching your search":"")+'.</div>';return;}
   var groups={},order=[];
   list.forEach(function(e){if(!groups[e.date]){groups[e.date]=[];order.push(e.date);}groups[e.date].push(e);});
   $("ledgerList").innerHTML=order.map(function(ds){
@@ -3838,6 +3855,9 @@ $("saveBtn").onclick=function(){saveEntry(false);};
 $("saveNextBtn").onclick=function(){saveEntry(true);};
 $("entryWrap").addEventListener("click",function(e){if(e.target===this)closeEntry();});
 $("searchBox").addEventListener("input",renderLedger);
+$("ledgerFilter").addEventListener("click",function(ev){
+  var b=ev.target.closest?ev.target.closest("[data-lfilter]"):null;if(!b)return;
+  ledgerTypeFilter=b.dataset.lfilter;renderLedger();});
 $("confirmNo").onclick=function(){$("confirmWrap").classList.remove("on");};
 $("confirmYes").onclick=function(){$("confirmWrap").classList.remove("on");if(confirmCb)confirmCb();};
 
