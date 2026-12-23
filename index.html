@@ -3889,11 +3889,28 @@ function bkClean(x){
   b.hours=bkHours(b);
   return b;
 }
+function bkExactKey(b){
+  if(!b||b.deleted||b.status==="cancelled")return "";
+  var phone=String(b.phone||"").replace(/\D/g,"");
+  if(phone.length===12&&phone.slice(0,2)==="91")phone=phone.slice(2);
+  if(phone.length===11&&phone.charAt(0)==="0")phone=phone.slice(1);
+  return [String(b.customer||"").trim().replace(/\s+/g," ").toLowerCase(),phone,b.date,b.start,b.end,String(b.sport||"").toLowerCase()].join("|");
+}
+function bkDedupeExact(list){
+  var seen={},out=[];
+  (Array.isArray(list)?list:[]).slice().sort(function(a,b){return (Number(a.createdAt)||0)-(Number(b.createdAt)||0)||(Number(a.updatedAt)||0)-(Number(b.updatedAt)||0);}).forEach(function(b){
+    var k=bkExactKey(b);
+    if(k&&seen[k])return; /* exact confirmed duplicate: keep earliest only */
+    if(k)seen[k]=1;
+    out.push(b);
+  });
+  return out;
+}
 function normalizeBookingsData(s){
   if(!s||typeof s!=="object")return s;
   if(!Array.isArray(s.bookings))s.bookings=[];
   var seen={};
-  s.bookings=s.bookings.map(bkClean).filter(function(b){return b&&b.customer&&!seen[b.id]&&(seen[b.id]=1);});
+  s.bookings=bkDedupeExact(s.bookings.map(bkClean).filter(function(b){return b&&b.customer&&!seen[b.id]&&(seen[b.id]=1);}));
   if(!s.settings)s.settings={};
   if(typeof s.settings.bookingSyncUrl!=="string")s.settings.bookingSyncUrl="";
   if(typeof s.settings.bookingSyncKey!=="string")s.settings.bookingSyncKey="";
@@ -3945,16 +3962,23 @@ function bkWins(c,cur){
   return rank(c)>rank(cur);
 }
 function bkTouch(b){b.updatedAt=Math.max(Date.now(),(Number(b.updatedAt)||0)+1);}
-function bkMerge(remote){
+function bkMerge(remote,rejected){
   if(!Array.isArray(remote))return false;
-  var map={},changed=false;
+  var map={},changed=false,remoteIds={},rejectedIds={};
   ensureBookings().forEach(function(b){map[b.id]=b;});
+  (Array.isArray(rejected)?rejected:[]).forEach(function(r){if(r&&r.id)rejectedIds[String(r.id)]=r;});
   remote.forEach(function(r){
     var c=bkClean(r);if(!c||!c.customer)return;
+    remoteIds[c.id]=1;
     var cur=map[c.id];
-    if(bkWins(c,cur)){if(cur&&cur.createdAt&&(!c.createdAt||cur.createdAt<c.createdAt))c.createdAt=cur.createdAt;map[c.id]=c;changed=true;}
+    if(rejectedIds[c.id]||bkWins(c,cur)){if(cur&&cur.createdAt&&(!c.createdAt||cur.createdAt<c.createdAt))c.createdAt=cur.createdAt;map[c.id]=c;changed=true;}
   });
-  if(changed)state.bookings=Object.keys(map).map(function(k){return map[k];});
+  Object.keys(rejectedIds).forEach(function(id){
+    if(!remoteIds[id]&&map[id]){delete map[id];changed=true;}
+  });
+  var before=state.bookings.length;
+  state.bookings=bkDedupeExact(Object.keys(map).map(function(k){return map[k];}));
+  if(state.bookings.length!==before)changed=true;
   return changed;
 }
 function bkEndpoint(){return (((state.settings&&state.settings.bookingSyncUrl)||"").trim())||BK_DEFAULT_SYNC_URL;}
@@ -4110,13 +4134,19 @@ function bkSyncNow(silent){
     if(!j||!j.ok)throw new Error((j&&j.error)||"Sync failed");
     var authChanged=Array.isArray(j.authUsers)&&JSON.stringify(j.authUsers)!==JSON.stringify(state.authUsers||[]);
     if(Array.isArray(j.authUsers))state.authUsers=j.authUsers;
-    var changed=bkMerge(j.bookings||[]);
+    var changed=bkMerge(j.bookings||[],j.rejectedBookings||[]);
     var notesChanged=bkMergeNotes(j.notes||[]);
     if(changed||notesChanged){bkApplyingRemote=true;save();bkApplyingRemote=false;renderBookings();}
     bkRenderNotesBadge();
     if(authChanged&&typeof renderStaff==="function"&&$("staffWrap")&&$("staffWrap").classList.contains("on")&&document.activeElement&&document.activeElement.id!=="staffAuthTempPw"&&document.activeElement.id!=="staffAuthUsername")renderStaff();
-    bkSyncStatus("Bookings synced ✓ "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}));
-    if(!silent)toast("Bookings synced ✓");
+    if(Array.isArray(j.rejectedBookings)&&j.rejectedBookings.length){
+      var rj=j.rejectedBookings[0];
+      bkSyncStatus("⚠️ Overlap rejected — "+(rj.customer||"booking")+" clashes with "+(rj.conflictCustomer||"another booking")+".");
+      toast("⚠️ Overlap rejected: slot already booked");
+    }else{
+      bkSyncStatus("Bookings synced ✓ "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}));
+      if(!silent)toast("Bookings synced ✓");
+    }
     if(bkSyncPending){bkSyncPending=false;bkSyncNow(true);}
     return true;
   }).catch(function(e){
@@ -4226,7 +4256,7 @@ function bkUpdateHint(){
   var w=$("bkWarn"),verr=bkValidate(cand);
   if(verr){w.textContent="⚠️ "+verr;w.classList.add("on");return;}
   var conf=bkConflicts(cand,bkEditingId);
-  if(conf.length){w.textContent="⚠️ Time clash with "+conf.map(function(c){return c.customer+" ("+bkFmtTime(c.start)+" – "+bkFmtTime(c.end)+")";}).join(", ")+". You can still save if this is correct.";w.classList.add("on");}
+  if(conf.length){w.textContent="⚠️ Time clash with "+conf.map(function(c){return c.customer+" ("+bkFmtTime(c.start)+" – "+bkFmtTime(c.end)+")";}).join(", ")+". Cannot save overlapping booking.";w.classList.add("on");}
   else{w.textContent="";w.classList.remove("on");}
 }
 function bkRenderBookedByOptions(selected){
@@ -4337,9 +4367,8 @@ $("bkSaveBtn").onclick=function(){
   var verr=bkValidate(data);
   if(verr){toast(verr);bkUpdateHint();return;}
   var conf=bkConflicts(data,bkEditingId);
-  if(conf.length){
-    confirmBox("⚠️ Time clash","This overlaps <b>"+esc(conf[0].customer)+"</b> ("+bkFmtTime(conf[0].start)+" – "+bkFmtTime(conf[0].end)+"). Save anyway?",doSave);
-  }else doSave();
+  if(conf.length){toast("⚠️ Overlap rejected — "+conf[0].customer+" already booked "+bkFmtTime(conf[0].start)+" – "+bkFmtTime(conf[0].end));bkUpdateHint();return;}
+  doSave();
 };
 /* settings: booking sync endpoint */
 function bkRenderSettings(){
