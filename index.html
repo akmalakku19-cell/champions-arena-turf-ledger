@@ -583,6 +583,27 @@ html[data-mode="light"] #noteSaveBtn{color:#fff}
 .note-method-tag.cash{color:#e8c26a;border-color:rgba(217,169,74,.5);background:rgba(217,169,74,.10)}
 .note-method-tag.bank{color:#7db8e8;border-color:rgba(96,165,250,.5);background:rgba(59,130,246,.10)}
 html[data-mode="light"] .note-method-tag.cash{color:#8a6a14}html[data-mode="light"] .note-method-tag.bank{color:#1d5fa8}
+
+/* Bookings (owner) */
+.bk-datebar{display:flex;gap:8px;align-items:center;margin:12px 0}
+.bk-datebar input{flex:1;min-width:0}
+.bk-summary{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}
+.bk-sum{border:1px solid var(--line);border-radius:13px;padding:10px 12px;background:linear-gradient(160deg,var(--panel2),var(--panel))}
+.bk-sum b{display:block;font-size:20px}
+.bk-sum span{color:var(--muted);font-size:12px;font-weight:700}
+.bk-list{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.bk-row{border:1px solid var(--line);border-radius:13px;padding:11px 12px;background:linear-gradient(160deg,var(--panel2),var(--panel))}
+.bk-row.cancelled{opacity:.55}
+.bk-row .bk-top{display:flex;justify-content:space-between;gap:10px;font-weight:800}
+.bk-meta{color:var(--muted);font-size:12px;margin-top:4px;line-height:1.55;overflow-wrap:anywhere}
+.bk-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.bk-actions .btn{min-height:30px;padding:4px 10px;font-size:12px}
+.bk-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.bk-warn{display:none;border:1px solid rgba(224,82,77,.6);background:rgba(224,82,77,.12);color:#ffb4ae;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.5}
+.bk-warn.on{display:block}
+#bkSaveBtn{background:linear-gradient(135deg,var(--th),var(--th-deep));color:#fff;border-color:transparent}
+html[data-mode="light"] .bk-row,html[data-mode="light"] .bk-sum{background:#fff}
+html[data-mode="light"] .bk-warn{color:#8c2b24;background:#fdeceb}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -596,6 +617,7 @@ html[data-mode="light"] .note-method-tag.cash{color:#8a6a14}html[data-mode="ligh
     <button class="tool" id="toolExport" aria-label="Download backup">⬇</button>
     <button class="tool" id="toolStaff" aria-label="Staff Register" title="Staff Register">👥</button>
     <button class="tool" id="toolNotes" aria-label="Notes" title="Notes">📝<span class="tool-badge" id="notesBadge" hidden></span></button>
+    <button class="tool" id="toolBooking" aria-label="Bookings" title="Bookings">📅</button>
     <select class="period" id="periodSel" aria-label="Period">
       <option value="all">All time</option><option value="month" selected>This month</option>
       <option value="lastmonth">Last month</option><option value="year">This year</option>
@@ -725,6 +747,16 @@ html[data-mode="light"] .note-method-tag.cash{color:#8a6a14}html[data-mode="ligh
       <button class="btn ghost" id="driveDisconnectBtn">Disconnect</button>
     </div>
     <p class="hint" id="driveStatus">Not connected yet.</p>
+  </div>
+
+  <div class="card"><h2>📅 Staff booking sync</h2>
+    <p class="hint">Staff use their own booking app (bookings only — no ledger, sales or expenses). Paste the Google Apps Script sync link here once; the same link + key goes in each staff phone. Setup steps are in the staff booking folder (SETUP.md). Without this link, bookings still save on this phone and in your Drive backup.</p>
+    <label class="fl" for="bookingSyncUrl">Sync link (Apps Script web app URL)</label>
+    <input class="inp" id="bookingSyncUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" style="width:100%">
+    <label class="fl" for="bookingSyncKey">Sync key (same as in the script)</label>
+    <input class="inp" id="bookingSyncKey" type="text" placeholder="e.g. champions-arena-2026" autocomplete="off" style="width:100%">
+    <div class="addrow" style="margin-top:10px"><button class="btn" id="bookingSyncSaveBtn">Save sync settings</button></div>
+    <p class="hint" id="bookingSyncStatus"></p>
   </div>
 
   <div class="card"><h2>Backup &amp; reports</h2>
@@ -896,6 +928,46 @@ html[data-mode="light"] .note-method-tag.cash{color:#8a6a14}html[data-mode="ligh
   <div class="notes-list" id="notesList"></div>
 </div></div>
 
+<!-- BOOKINGS (OWNER) -->
+<div class="sheet-wrap" id="bookingWrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="Bookings">
+  <div class="staff-head"><h2>📅 Bookings</h2><button class="x" id="bookingClose" aria-label="Close bookings">✕</button></div>
+  <p class="staff-sub">Take bookings here yourself, or staff add from their booking app. Staff hours summary is visible only to you.</p>
+  <div class="bk-datebar">
+    <button class="navbtn" id="bkPrevDay" aria-label="Previous day">‹</button>
+    <input class="inp" type="date" id="bkDate" aria-label="Booking date">
+    <button class="navbtn" id="bkNextDay" aria-label="Next day">›</button>
+    <button class="btn ghost" id="bkToday">Today</button>
+  </div>
+  <div id="bkSummary"></div>
+  <button class="btn staff-add" id="bkAddBtn">＋ Add booking</button>
+  <div class="staff-form" id="bkForm">
+    <h3 id="bkFormTitle">Add booking</h3>
+    <label class="fl" for="bkCustomer">Customer name</label>
+    <input class="inp" id="bkCustomer" type="text" placeholder="Customer / team name" autocomplete="off">
+    <label class="fl" for="bkPhone">Phone (optional)</label>
+    <input class="inp" id="bkPhone" type="tel" placeholder="Phone number" autocomplete="off">
+    <div class="bk-grid">
+      <div><label class="fl" for="bkSport">Sport</label>
+        <select class="inp" id="bkSport"><option value="Football">⚽ Football</option><option value="Cricket">🏏 Cricket</option></select></div>
+      <div><label class="fl" for="bkBookedBy">Booked by</label>
+        <select class="inp" id="bkBookedBy"><option>Abdul</option><option>Jalal</option><option>Jezeel</option><option>Ziya</option></select></div>
+      <div><label class="fl" for="bkStart">Start time</label><input class="inp" id="bkStart" type="time" value="19:00"></div>
+      <div><label class="fl" for="bkEnd">End time</label><input class="inp" id="bkEnd" type="time" value="20:00"></div>
+    </div>
+    <p class="hint" id="bkHoursHint"></p>
+    <label class="fl" for="bkAdvance">Advance received ₹ (optional)</label>
+    <input class="inp" id="bkAdvance" type="number" inputmode="decimal" min="0" step="any" placeholder="0" autocomplete="off">
+    <div class="bk-warn" id="bkWarn"></div>
+    <div class="form-btns">
+      <button class="btn ghost" id="bkFormCancel">Cancel</button>
+      <button class="btn dark" id="bkSaveBtn">Save booking</button>
+    </div>
+  </div>
+  <div class="bk-list" id="bkList"></div>
+  <p class="hint" id="bkSyncStatus" style="margin-top:14px"></p>
+  <div class="addrow"><button class="btn ghost" id="bkSyncBtn">↻ Sync bookings now</button></div>
+</div></div>
+
 <!-- ENTRY SHEET -->
 <div class="sheet-wrap" id="entryWrap"><div class="sheet" role="dialog" aria-label="Add entry">
   <div class="toggle">
@@ -1014,13 +1086,13 @@ html[data-mode="light"] .note-method-tag.cash{color:#8a6a14}html[data-mode="ligh
 <script>
 "use strict";
 var KEY="championsArenaTurfLedger.v1";
-var DEFAULTS={entries:[],partners:[],bills:[],staff:[],notes:[],partnerPayouts:{},dailyClosings:{},
+var DEFAULTS={entries:[],partners:[],bills:[],staff:[],notes:[],bookings:[],partnerPayouts:{},dailyClosings:{},
  cats:{income:["Turf Booking","Rent Income","Other Income"],
        expense:["Commission","Maintenance","Electricity","Staff / Salary","Water","Equipment","Other"]},
- settings:{pinHash:"",accent:"green",mode:"dark",lastBackup:"",faceIdCred:""}};
+ settings:{pinHash:"",accent:"green",mode:"dark",lastBackup:"",faceIdCred:"",bookingSyncUrl:"",bookingSyncKey:""}};
 var state=load();
 function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.entries){var merged=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),s);normalizeStaffData(merged);normalizeExtraData(merged);return merged;}}catch(e){}return JSON.parse(JSON.stringify(DEFAULTS));}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(KEY+".updatedAt",String(Date.now()));}catch(e){toast("Storage full — export a backup");} if(window.__driveScheduleSync)window.__driveScheduleSync();}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(KEY+".updatedAt",String(Date.now()));}catch(e){toast("Storage full — export a backup");} if(window.__driveScheduleSync)window.__driveScheduleSync(); if(window.__bookingScheduleSync)window.__bookingScheduleSync();}
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function inr(n){n=Math.round(Number(n)||0);return (n<0?"−₹":"₹")+Math.abs(n).toLocaleString("en-IN");}
@@ -2269,6 +2341,7 @@ function corporatePdfBlob(d,logoBase64){
 function normalizeExtraData(s){
   if(!s||typeof s!=="object")return s;
   normalizeNotesData(s);
+  normalizeBookingsData(s);
   if(!s.partnerPayouts||typeof s.partnerPayouts!=="object"||Array.isArray(s.partnerPayouts))s.partnerPayouts={};
   if(!s.dailyClosings||typeof s.dailyClosings!=="object"||Array.isArray(s.dailyClosings))s.dailyClosings={};
   if(!s.settings)s.settings={pinHash:"",accent:"green",mode:"dark",lastBackup:"",faceIdCred:""};
@@ -2998,6 +3071,243 @@ $("staffDeleteBtn").onclick=function(){
     staffSelectedId=null;save();renderStaff();toast("Staff deleted");
   });
 };
+
+
+
+/* ---------- bookings (owner) + staff sync endpoint ---------- */
+var BK_PEOPLE=["Abdul","Jalal","Jezeel","Ziya"];
+var bkEditingId=null,bkSyncBusy=false,bkSyncTimer=null,bkApplyingRemote=false;
+function bkClean(x){
+  if(!x||typeof x!=="object")return null;
+  var start=/^\d{2}:\d{2}$/.test(x.start||"")?x.start:"19:00";
+  var end=/^\d{2}:\d{2}$/.test(x.end||"")?x.end:"20:00";
+  var b={id:String(x.id||uid()),
+    date:/^\d{4}-\d{2}-\d{2}$/.test(x.date||"")?x.date:todayStr(),
+    customer:String(x.customer||"").trim().slice(0,80),
+    phone:String(x.phone||"").trim().slice(0,20),
+    sport:(x.sport==="Cricket")?"Cricket":"Football",
+    start:start,end:end,
+    advance:Math.max(0,Math.round((Number(x.advance)||0)*100)/100),
+    bookedBy:["Abdul","Jalal","Jezeel","Ziya"].indexOf(x.bookedBy)>=0?x.bookedBy:"Abdul",
+    status:(x.status==="cancelled")?"cancelled":"confirmed",
+    deleted:!!x.deleted,
+    createdAt:Number(x.createdAt)||Date.now(),
+    updatedAt:Number(x.updatedAt)||Number(x.createdAt)||Date.now()};
+  b.hours=bkHours(b);
+  return b;
+}
+function normalizeBookingsData(s){
+  if(!s||typeof s!=="object")return s;
+  if(!Array.isArray(s.bookings))s.bookings=[];
+  var seen={};
+  s.bookings=s.bookings.map(bkClean).filter(function(b){return b&&b.customer&&!seen[b.id]&&(seen[b.id]=1);});
+  if(!s.settings)s.settings={};
+  if(typeof s.settings.bookingSyncUrl!=="string")s.settings.bookingSyncUrl="";
+  if(typeof s.settings.bookingSyncKey!=="string")s.settings.bookingSyncKey="";
+  return s;
+}
+function ensureBookings(){normalizeBookingsData(state);return state.bookings;}
+function bkMins(t){var p=String(t).split(":");return (+p[0])*60+(+p[1]||0);}
+function bkHours(b){var d=bkMins(b.end)-bkMins(b.start);if(d<=0)d+=1440;return Math.round(d/60*100)/100;}
+function bkFmtHours(h){return (Math.round(h*100)/100).toString().replace(/\.0+$/,"").replace(/(\.\d)0$/,"$1")+" hr";}
+function bkFmtTime(t){var m=bkMins(t),h=Math.floor(m/60)%24,mm=m%60,ap=h>=12?"PM":"AM",h12=h%12||12;return h12+":"+String(mm).padStart(2,"0")+" "+ap;}
+function bkAbs(b){var p=b.date.split("-");var base=Date.UTC(+p[0],+p[1]-1,+p[2])/60000;var s=base+bkMins(b.start);var e=base+bkMins(b.end);if(e<=s)e+=1440;return[s,e];}
+function bkConflicts(candidate,excludeId){
+  var c=bkAbs(candidate);
+  return ensureBookings().filter(function(b){
+    if(b.deleted||b.status==="cancelled"||b.id===excludeId)return false;
+    var o=bkAbs(b);return c[0]<o[1]&&o[0]<c[1];
+  });
+}
+function bkMerge(remote){
+  if(!Array.isArray(remote))return false;
+  var map={},changed=false;
+  ensureBookings().forEach(function(b){map[b.id]=b;});
+  remote.forEach(function(r){
+    var c=bkClean(r);if(!c||!c.customer)return;
+    var cur=map[c.id];
+    if(!cur||c.updatedAt>cur.updatedAt){map[c.id]=c;changed=true;}
+  });
+  if(changed)state.bookings=Object.keys(map).map(function(k){return map[k];});
+  return changed;
+}
+function bkEndpoint(){return ((state.settings&&state.settings.bookingSyncUrl)||"").trim();}
+function bkSyncStatus(msg){var el=$("bkSyncStatus");if(el)el.textContent=msg;var s=$("bookingSyncStatus");if(s)s.textContent=msg;}
+function bkSyncNow(silent){
+  var url=bkEndpoint();
+  if(!url){bkSyncStatus("Booking sync not set up yet — bookings are saved on this phone + in your Drive backup. Add the sync link in Settings → Staff booking sync.");if(!silent)toast("Add booking sync link in Settings first");return Promise.resolve(false);}
+  if(bkSyncBusy)return Promise.resolve(false);
+  bkSyncBusy=true;bkSyncStatus("Syncing bookings…");
+  return fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify({action:"sync",role:"owner",key:(state.settings.bookingSyncKey||""),bookings:ensureBookings()})})
+  .then(function(r){return r.json();})
+  .then(function(j){
+    bkSyncBusy=false;
+    if(!j||!j.ok)throw new Error((j&&j.error)||"Sync failed");
+    var changed=bkMerge(j.bookings||[]);
+    if(changed){bkApplyingRemote=true;save();bkApplyingRemote=false;renderBookings();}
+    bkSyncStatus("Bookings synced ✓ "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}));
+    if(!silent)toast("Bookings synced ✓");
+    return true;
+  }).catch(function(e){
+    bkSyncBusy=false;
+    bkSyncStatus("Booking sync failed ("+e.message+") — bookings are safe on this phone, will retry.");
+    if(!silent)toast("Booking sync failed — saved on phone");
+    return false;
+  });
+}
+function bkScheduleSync(){
+  if(bkApplyingRemote||!bkEndpoint())return;
+  clearTimeout(bkSyncTimer);bkSyncTimer=setTimeout(function(){bkSyncNow(true);},2500);
+}
+window.__bookingScheduleSync=bkScheduleSync;
+function bkSelectedDate(){return $("bkDate").value||todayStr();}
+function bkShiftDate(ds,days){var p=ds.split("-");var d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]+days));return d.toISOString().slice(0,10);}
+function renderBookings(){
+  var date=bkSelectedDate();
+  var all=ensureBookings().filter(function(b){return !b.deleted;});
+  var day=all.filter(function(b){return b.date===date;}).sort(function(a,b){return bkMins(a.start)-bkMins(b.start);});
+  var monthPrefix=date.slice(0,7);
+  var month=all.filter(function(b){return b.date.indexOf(monthPrefix)===0&&b.status!=="cancelled";});
+  var dayHours=day.filter(function(b){return b.status!=="cancelled";}).reduce(function(s,b){return s+b.hours;},0);
+  var monthLabel=new Date(+date.slice(0,4),+date.slice(5,7)-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+  var sums=BK_PEOPLE.map(function(name){
+    var mine=month.filter(function(b){return b.bookedBy===name;});
+    return{name:name,count:mine.length,hours:mine.reduce(function(s,b){return s+b.hours;},0)};
+  });
+  $("bkSummary").innerHTML=
+    '<p class="hint" style="margin:2px 0 6px"><b>'+esc(fmtDate(date))+'</b> · '+bkFmtHours(dayHours)+' booked · Staff hours below are for '+esc(monthLabel)+' (only you see this)</p>'+
+    '<div class="bk-summary">'+sums.map(function(s){
+      return '<div class="bk-sum"><b>'+bkFmtHours(s.hours)+'</b><span>'+esc(s.name)+' · '+s.count+' booking'+(s.count===1?"":"s")+'</span></div>';
+    }).join("")+'</div>';
+  if(!day.length){
+    $("bkList").innerHTML='<div class="staff-empty">No bookings on '+esc(fmtDate(date))+'.<br>Tap <b>＋ Add booking</b>.</div>';
+  }else{
+    $("bkList").innerHTML=day.map(function(b){
+      return '<div class="bk-row'+(b.status==="cancelled"?" cancelled":"")+'">'+
+        '<div class="bk-top"><span>'+(b.sport==="Cricket"?"🏏":"⚽")+' '+esc(b.customer)+'</span><span>'+bkFmtTime(b.start)+' – '+bkFmtTime(b.end)+'</span></div>'+
+        '<div class="bk-meta">'+esc(b.sport)+' · '+bkFmtHours(b.hours)+' · Booked by <b>'+esc(b.bookedBy)+'</b>'+
+        (b.phone?' · 📞 '+esc(b.phone):'')+(b.advance>0?' · Advance '+inr(b.advance):'')+
+        (b.status==="cancelled"?' · <b>Cancelled</b>':'')+'</div>'+
+        '<div class="bk-actions">'+
+        '<button class="btn ghost" data-bk-edit="'+esc(b.id)+'">✎ Edit</button>'+
+        (b.status==="cancelled"
+          ?'<button class="btn ghost" data-bk-restore="'+esc(b.id)+'">Restore</button>'
+          :'<button class="btn ghost" data-bk-cancel="'+esc(b.id)+'">Cancel booking</button>')+
+        '<button class="btn redb" data-bk-del="'+esc(b.id)+'">Delete</button>'+
+        '</div></div>';
+    }).join("");
+  }
+  Array.prototype.forEach.call($("bkList").querySelectorAll("[data-bk-edit]"),function(btn){
+    btn.onclick=function(){var b=ensureBookings().filter(function(x){return x.id===btn.dataset.bkEdit;})[0];if(b)showBkForm(b);};
+  });
+  Array.prototype.forEach.call($("bkList").querySelectorAll("[data-bk-cancel]"),function(btn){
+    btn.onclick=function(){var b=ensureBookings().filter(function(x){return x.id===btn.dataset.bkCancel;})[0];if(!b)return;
+      confirmBox("Cancel booking?","Cancel <b>"+esc(b.customer)+"</b> "+bkFmtTime(b.start)+" – "+bkFmtTime(b.end)+" on "+esc(fmtDate(b.date))+"? The slot becomes free.",function(){
+        b.status="cancelled";b.updatedAt=Date.now();save();renderBookings();toast("Booking cancelled");});};
+  });
+  Array.prototype.forEach.call($("bkList").querySelectorAll("[data-bk-restore]"),function(btn){
+    btn.onclick=function(){var b=ensureBookings().filter(function(x){return x.id===btn.dataset.bkRestore;})[0];if(!b)return;
+      var conf=bkConflicts(b,b.id);
+      if(conf.length){toast("⚠️ Slot clash with "+conf[0].customer);return;}
+      b.status="confirmed";b.updatedAt=Date.now();save();renderBookings();toast("Booking restored ✓");};
+  });
+  Array.prototype.forEach.call($("bkList").querySelectorAll("[data-bk-del]"),function(btn){
+    btn.onclick=function(){var b=ensureBookings().filter(function(x){return x.id===btn.dataset.bkDel;})[0];if(!b)return;
+      confirmBox("Delete booking?","Delete <b>"+esc(b.customer)+"</b> on "+esc(fmtDate(b.date))+"? It will also be removed from staff phones on next sync.",function(){
+        b.deleted=true;b.updatedAt=Date.now();if(bkEditingId===b.id)hideBkForm();save();renderBookings();toast("Booking deleted");});};
+  });
+  if(!bkEndpoint())bkSyncStatus("Booking sync not set up yet — bookings saved on this phone + Drive backup. Settings → Staff booking sync.");
+}
+function bkUpdateHint(){
+  var b={start:$("bkStart").value||"19:00",end:$("bkEnd").value||"20:00"};
+  var night=bkMins(b.end)<=bkMins(b.start);
+  $("bkHoursHint").textContent="Duration: "+bkFmtHours(bkHours(b))+(night?" (ends after midnight)":"");
+  var cand={date:bkSelectedDate(),start:b.start,end:b.end};
+  var conf=bkConflicts(cand,bkEditingId);
+  var w=$("bkWarn");
+  if(conf.length){w.textContent="⚠️ Time clash with "+conf.map(function(c){return c.customer+" ("+bkFmtTime(c.start)+" – "+bkFmtTime(c.end)+")";}).join(", ")+". You can still save if this is correct.";w.classList.add("on");}
+  else{w.textContent="";w.classList.remove("on");}
+}
+function showBkForm(b){
+  bkEditingId=b?b.id:null;
+  $("bkFormTitle").textContent=b?"Edit booking":"Add booking";
+  $("bkSaveBtn").textContent=b?"Save changes":"Save booking";
+  $("bkCustomer").value=b?b.customer:"";
+  $("bkPhone").value=b?b.phone:"";
+  $("bkSport").value=b?b.sport:"Football";
+  $("bkBookedBy").value=b?b.bookedBy:"Abdul";
+  $("bkStart").value=b?b.start:"19:00";
+  $("bkEnd").value=b?b.end:"20:00";
+  $("bkAdvance").value=(b&&b.advance>0)?b.advance:"";
+  $("bkForm").classList.add("on");bkUpdateHint();
+  setTimeout(function(){$("bkCustomer").focus();},60);
+}
+function hideBkForm(){$("bkForm").classList.remove("on");bkEditingId=null;}
+function openBookings(){
+  ensureBookings();
+  $("bkDate").value=todayStr();hideBkForm();renderBookings();
+  $("bookingWrap").classList.add("on");
+  var tb=$("toolBooking");if(tb)tb.classList.add("on");
+  bkSyncNow(true);
+}
+function closeBookings(){
+  $("bookingWrap").classList.remove("on");hideBkForm();
+  var tb=$("toolBooking");if(tb)tb.classList.remove("on");
+}
+$("toolBooking").onclick=openBookings;
+$("bookingClose").onclick=closeBookings;
+$("bookingWrap").addEventListener("click",function(e){if(e.target===this)closeBookings();});
+$("bkAddBtn").onclick=function(){showBkForm(null);};
+$("bkFormCancel").onclick=hideBkForm;
+$("bkDate").onchange=function(){hideBkForm();renderBookings();};
+$("bkPrevDay").onclick=function(){$("bkDate").value=bkShiftDate(bkSelectedDate(),-1);hideBkForm();renderBookings();};
+$("bkNextDay").onclick=function(){$("bkDate").value=bkShiftDate(bkSelectedDate(),1);hideBkForm();renderBookings();};
+$("bkToday").onclick=function(){$("bkDate").value=todayStr();hideBkForm();renderBookings();};
+$("bkStart").onchange=bkUpdateHint;$("bkEnd").onchange=bkUpdateHint;
+$("bkSyncBtn").onclick=function(){bkSyncNow(false);};
+$("bkSaveBtn").onclick=function(){
+  var customer=$("bkCustomer").value.trim();
+  if(!customer){toast("Enter customer name");$("bkCustomer").focus();return;}
+  var adv=Number($("bkAdvance").value);
+  if($("bkAdvance").value.trim()!==""&&(!isFinite(adv)||adv<0)){toast("Enter a valid advance");return;}
+  var data={date:bkSelectedDate(),customer:customer,phone:$("bkPhone").value.trim(),
+    sport:$("bkSport").value,bookedBy:$("bkBookedBy").value,
+    start:$("bkStart").value||"19:00",end:$("bkEnd").value||"20:00",
+    advance:isFinite(adv)?adv:0,status:"confirmed",deleted:false};
+  var doSave=function(){
+    if(bkEditingId){
+      var cur=ensureBookings().filter(function(x){return x.id===bkEditingId;})[0];
+      if(cur){Object.assign(cur,data);cur.hours=bkHours(cur);cur.updatedAt=Date.now();}
+      toast("Booking updated ✓");
+    }else{
+      data.id=uid();data.createdAt=Date.now();data.updatedAt=Date.now();data.hours=bkHours(data);
+      ensureBookings().push(data);toast("Booking added ✓");
+    }
+    hideBkForm();save();renderBookings();
+  };
+  var conf=bkConflicts(data,bkEditingId);
+  if(conf.length){
+    confirmBox("⚠️ Time clash","This overlaps <b>"+esc(conf[0].customer)+"</b> ("+bkFmtTime(conf[0].start)+" – "+bkFmtTime(conf[0].end)+"). Save anyway?",doSave);
+  }else doSave();
+};
+/* settings: booking sync endpoint */
+function bkRenderSettings(){
+  var u=$("bookingSyncUrl"),k=$("bookingSyncKey");
+  if(u)u.value=bkEndpoint();
+  if(k)k.value=(state.settings&&state.settings.bookingSyncKey)||"";
+}
+if($("bookingSyncSaveBtn"))$("bookingSyncSaveBtn").onclick=function(){
+  var url=$("bookingSyncUrl").value.trim();
+  if(url&&!/^https:\/\//.test(url)){toast("Paste the full https sync link");return;}
+  state.settings.bookingSyncUrl=url;
+  state.settings.bookingSyncKey=$("bookingSyncKey").value.trim();
+  save();bkSyncStatus(url?"Sync link saved. Tap Sync bookings now to test.":"Sync link removed — bookings stay on this phone + Drive backup.");
+  toast("Booking sync settings saved ✓");
+  if(url)bkSyncNow(false);
+};
+bkRenderSettings();
+setTimeout(function(){if(bkEndpoint())bkSyncNow(true);},1800);
 
 
 /* ---------- notes ---------- */
