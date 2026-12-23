@@ -3344,7 +3344,7 @@ function bkCleanBookedBy(v){
 }
 var BK_DEFAULT_SYNC_URL="https://script.google.com/macros/s/AKfycbwVc4E18l34zdUvW_LGvapcPHMobUfvrObgdplOje-5AppORUTUIdnrJWEmW_uZJ9rDBg/exec";
 var BK_DEFAULT_SYNC_KEY="champions-arena-2026";
-var bkEditingId=null,bkSyncBusy=false,bkSyncTimer=null,bkApplyingRemote=false;
+var bkEditingId=null,bkSyncBusy=false,bkSyncTimer=null,bkApplyingRemote=false,bkSyncPending=false;
 function bkClean(x){
   if(!x||typeof x!=="object")return null;
   var start=/^\d{2}:\d{2}$/.test(x.start||"")?x.start:"19:00";
@@ -3395,6 +3395,14 @@ function bkConflicts(candidate,excludeId){
     var o=bkAbs(b);return c[0]<o[1]&&o[0]<c[1];
   });
 }
+function bkWins(c,cur){
+  if(!cur)return true;
+  if(c.updatedAt!==cur.updatedAt)return c.updatedAt>cur.updatedAt;
+  /* same timestamp: delete beats cancel beats confirmed */
+  var rank=function(b){return b.deleted?2:(b.status==="cancelled"?1:0);};
+  return rank(c)>rank(cur);
+}
+function bkTouch(b){b.updatedAt=Math.max(Date.now(),(Number(b.updatedAt)||0)+1);}
 function bkMerge(remote){
   if(!Array.isArray(remote))return false;
   var map={},changed=false;
@@ -3402,7 +3410,7 @@ function bkMerge(remote){
   remote.forEach(function(r){
     var c=bkClean(r);if(!c||!c.customer)return;
     var cur=map[c.id];
-    if(!cur||c.updatedAt>cur.updatedAt){map[c.id]=c;changed=true;}
+    if(bkWins(c,cur)){map[c.id]=c;changed=true;}
   });
   if(changed)state.bookings=Object.keys(map).map(function(k){return map[k];});
   return changed;
@@ -3413,9 +3421,9 @@ function bkSyncStatus(msg){var el=$("bkSyncStatus");if(el)el.textContent=msg;var
 function bkSyncNow(silent){
   var url=bkEndpoint();
   if(!url){bkSyncStatus("Booking sync not set up yet — bookings are saved on this phone + in your Drive backup. Add the sync link in Settings → Staff booking sync.");if(!silent)toast("Add booking sync link in Settings first");return Promise.resolve(false);}
-  if(bkSyncBusy)return Promise.resolve(false);
+  if(bkSyncBusy){bkSyncPending=true;return Promise.resolve(false);}
   bkSyncBusy=true;bkSyncStatus("Syncing bookings…");
-  return fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
+  return fetch(url,{method:"POST",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},
     body:JSON.stringify({action:"sync",role:"owner",key:bkSyncKey(),bookings:ensureBookings(),staffNames:bkStaffNames(),staffUpdatedAt:Date.now()})})
   .then(function(r){return r.json();})
   .then(function(j){
@@ -3425,11 +3433,13 @@ function bkSyncNow(silent){
     if(changed){bkApplyingRemote=true;save();bkApplyingRemote=false;renderBookings();}
     bkSyncStatus("Bookings synced ✓ "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}));
     if(!silent)toast("Bookings synced ✓");
+    if(bkSyncPending){bkSyncPending=false;bkSyncNow(true);}
     return true;
   }).catch(function(e){
     bkSyncBusy=false;
     bkSyncStatus("Booking sync failed ("+e.message+") — bookings are safe on this phone, will retry.");
     if(!silent)toast("Booking sync failed — saved on phone");
+    if(bkSyncPending){bkSyncPending=false;setTimeout(function(){bkSyncNow(true);},4000);}
     return false;
   });
 }
@@ -3514,18 +3524,18 @@ function renderBookings(){
   Array.prototype.forEach.call($("bkList").querySelectorAll("[data-bk-cancel]"),function(btn){
     btn.onclick=function(){var b=ensureBookings().filter(function(x){return x.id===btn.dataset.bkCancel;})[0];if(!b)return;
       confirmBox("Cancel booking?","Cancel <b>"+esc(b.customer)+"</b> "+bkFmtTime(b.start)+" – "+bkFmtTime(b.end)+" on "+esc(fmtDate(b.date))+"? The slot becomes free.",function(){
-        b.status="cancelled";b.updatedAt=Date.now();save();renderBookings();toast("Booking cancelled");});};
+        b.status="cancelled";bkTouch(b);save();renderBookings();toast("Booking cancelled");bkSyncNow(true);});};
   });
   Array.prototype.forEach.call($("bkList").querySelectorAll("[data-bk-restore]"),function(btn){
     btn.onclick=function(){var b=ensureBookings().filter(function(x){return x.id===btn.dataset.bkRestore;})[0];if(!b)return;
       var conf=bkConflicts(b,b.id);
       if(conf.length){toast("⚠️ Slot clash with "+conf[0].customer);return;}
-      b.status="confirmed";b.updatedAt=Date.now();save();renderBookings();toast("Booking restored ✓");};
+      b.status="confirmed";bkTouch(b);save();renderBookings();toast("Booking restored ✓");bkSyncNow(true);};
   });
   Array.prototype.forEach.call($("bkList").querySelectorAll("[data-bk-del]"),function(btn){
     btn.onclick=function(){var b=ensureBookings().filter(function(x){return x.id===btn.dataset.bkDel;})[0];if(!b)return;
       confirmBox("Delete booking?","Delete <b>"+esc(b.customer)+"</b> on "+esc(fmtDate(b.date))+"? It will also be removed from staff phones on next sync.",function(){
-        b.deleted=true;b.updatedAt=Date.now();if(bkEditingId===b.id)hideBkForm();save();renderBookings();toast("Booking deleted");});};
+        b.deleted=true;bkTouch(b);if(bkEditingId===b.id)hideBkForm();save();renderBookings();toast("Booking deleted");bkSyncNow(true);});};
   });
   if(!bkEndpoint())bkSyncStatus("Booking sync not set up yet — bookings saved on this phone + Drive backup. Settings → Staff booking sync.");
 }
@@ -3614,13 +3624,13 @@ $("bkSaveBtn").onclick=function(){
   var doSave=function(){
     if(bkEditingId){
       var cur=ensureBookings().filter(function(x){return x.id===bkEditingId;})[0];
-      if(cur){Object.assign(cur,data);cur.hours=bkHours(cur);cur.updatedAt=Date.now();}
+      if(cur){var prevUpd=cur.updatedAt;Object.assign(cur,data);cur.hours=bkHours(cur);cur.updatedAt=prevUpd;bkTouch(cur);}
       toast("Booking updated ✓");
     }else{
       data.advance=0;data.id=uid();data.createdAt=Date.now();data.updatedAt=Date.now();data.hours=bkHours(data);
       ensureBookings().push(data);toast("Booking added ✓");
     }
-    hideBkForm();save();renderBookings();bkSetTab("booking");
+    hideBkForm();save();renderBookings();bkSetTab("booking");bkSyncNow(true);
   };
   var verr=bkValidate(data);
   if(verr){toast(verr);bkUpdateHint();return;}
@@ -3646,6 +3656,8 @@ if($("bookingSyncSaveBtn"))$("bookingSyncSaveBtn").onclick=function(){
 };
 bkRenderSettings();
 setTimeout(function(){if(bkEndpoint())bkSyncNow(true);},1800);
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&bkEndpoint())bkSyncNow(true);});
+setInterval(function(){if(!document.hidden&&bkEndpoint()&&$("bookingWrap").classList.contains("on"))bkSyncNow(true);},30000);
 
 
 /* ---------- notes ---------- */
