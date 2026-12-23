@@ -837,6 +837,7 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
 .bk-datepill b{font-size:13px;color:#fff}
 .bk-datepill.on{background:linear-gradient(135deg,#0c8a5f,#07523a);border-color:rgba(74,222,128,.55);color:#dcfce7}
 .bk-datepill.today:not(.on){border-color:rgba(217,180,95,.55)}
+.bk-filter{display:flex;gap:6px;margin:4px 0 8px}.bk-filter button{flex:1;padding:6px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.bk-filter button.on{background:linear-gradient(135deg,#0c8a5f,#07523a);color:#fff;border-color:rgba(74,222,128,.55)}
 .bk-swipehint{font-size:10px;color:rgba(255,255,255,.62);text-align:center;margin:0 0 2px}
 #bookingWrap .bk-booked-head{margin:12px 2px 0;font-size:14px}
 #bookingWrap .bk-booked-head small{padding:3px 9px;border:1px solid rgba(255,255,255,.10);border-radius:999px}
@@ -4207,6 +4208,10 @@ function bkRenderTable(date,all){
   });
 }
 
+var bkListFilter="current";
+function bkFilterHtml(){return '<div class="bk-filter" role="group" aria-label="Booking filter">'+[["current","Current"],["cancelled","Cancelled"],["all","All"]].map(function(x){return '<button type="button" data-bk-filter="'+x[0]+'" class="'+(bkListFilter===x[0]?"on":"")+'" aria-pressed="'+(bkListFilter===x[0])+'">'+x[1]+'</button>';}).join("")+'</div>';}
+function bkBindFilter(root){if(!root)return;Array.prototype.forEach.call(root.querySelectorAll("[data-bk-filter]"),function(b){b.onclick=function(){bkListFilter=b.dataset.bkFilter;renderBookings();};});}
+function bkApplyFilter(day){return day.filter(function(b){return bkListFilter==="all"||(bkListFilter==="cancelled"?b.status==="cancelled":b.status!=="cancelled");});}
 function bkGoDate(ds){$("bkDate").value=ds;renderBookings();}
 var bkLastSwipeAt=0;
 function bkDateNavHtml(date,hint){
@@ -4238,7 +4243,7 @@ function bkBindDateNavRoot(root){
   if(on&&pills)pills.scrollLeft=Math.max(0,on.offsetLeft-(pills.clientWidth-on.offsetWidth)/2);
 }
 function bkBindDateNav(){
-  bkBindDateNavRoot($("bkList"));bkBindSwipe($("bkList"));
+  bkBindDateNavRoot($("bkList"));bkBindFilter($("bkList"));bkBindSwipe($("bkList"));
   var dash=$("bkDashDateNav");
   if(dash){dash.innerHTML=bkDateNavHtml(bkSelectedDate(),"dashboard");bkBindDateNavRoot(dash);bkBindSwipe(dash);}
   bkBindSwipe($("bkTable"));
@@ -4265,10 +4270,11 @@ function renderBookings(){
       return '<div class="bk-sum"><b>'+bkFmtHours(s.hours)+'</b><span>'+esc(s.name)+' · '+s.count+' booking'+(s.count===1?"":"s")+'</span></div>';
     }).join("")+'</div>';
   bkRenderTable(date,all);
+  day=bkApplyFilter(day);
   if(!day.length){
-    $("bkList").innerHTML='<div class="bk-booked-head"><span>Booked List</span><small>'+esc(fmtDate(date))+'</small></div>'+bkDateNavHtml(date)+'<div class="staff-empty">No bookings on '+esc(fmtDate(date))+'.<br>Tap ＋ below to add a booking.</div>';
+    $("bkList").innerHTML='<div class="bk-booked-head"><span>Booked List</span><small>'+esc(fmtDate(date))+'</small></div>'+bkDateNavHtml(date)+bkFilterHtml()+'<div class="staff-empty">No '+(bkListFilter==="cancelled"?"cancelled ":bkListFilter==="current"?"current ":"")+'bookings on '+esc(fmtDate(date))+'.<br>Tap ＋ below to add a booking.</div>';
   }else{
-    $("bkList").innerHTML='<div class="bk-booked-head"><span>Booked List</span><small>'+esc(fmtDate(date))+'</small></div>'+bkDateNavHtml(date)+day.map(function(b){
+    $("bkList").innerHTML='<div class="bk-booked-head"><span>Booked List</span><small>'+esc(fmtDate(date))+'</small></div>'+bkDateNavHtml(date)+bkFilterHtml()+day.map(function(b){
       return '<div class="bk-row'+(b.status==="cancelled"?" cancelled":"")+'">'+
         '<div class="bk-top"><div class="bk-main"><div class="bk-name">'+esc(b.customer)+'</div><div class="bk-num">'+(b.phone?esc(b.phone):"No number")+'</div></div><div class="bk-time">'+bkFmtTime(b.start)+' – '+bkFmtTime(b.end)+(bkIsNight(b)?'<small>next morning</small>':'')+'</div><div class="bk-icons">'+bkWaLink(b)+bkCallLink(b)+'</div></div>'+
         '<div class="bk-meta">'+esc(b.sport)+' · '+bkFmtHours(b.hours)+' · Booked by <b>'+esc(b.bookedBy)+'</b>'+(bkFmtCreatedAt(b.createdAt)?' · Booked at '+esc(bkFmtCreatedAt(b.createdAt)):'')+
