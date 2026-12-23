@@ -493,6 +493,10 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
 .staff-gstats small{display:flex;align-items:center;justify-content:center;min-height:17px;font-size:7.5px;font-weight:700;letter-spacing:0;line-height:1.15;text-transform:uppercase;color:var(--muted);margin-top:2px;white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .staff-gnote{display:block;color:var(--muted);font-size:11px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .staff-gnote.paid{color:#a7f3d0;font-weight:700}
+.staff-gedit{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:9px;border:1px solid var(--line);background:rgba(16,185,129,.10);color:#a7f3d0;font-size:13px;line-height:1;cursor:pointer;z-index:2}
+.staff-gedit:active{transform:scale(.92)}
+.staff-list:not(.arranging) .staff-gtop{padding-right:30px}
+html[data-mode="light"] .staff-gedit{color:#0a7a55;background:#eaf6ee}
 .staff-auth{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:14px;background:rgba(16,185,129,.06)}
 .staff-auth h4{margin:0 0 6px;font-size:15px}.staff-auth .auth-status{font-weight:900}
 .staff-auth .auth-status.approved{color:#34d399}.staff-auth .auth-status.pending{color:var(--gold)}
@@ -1112,6 +1116,7 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
       <h3 id="staffFormTitle">Add staff</h3>
       <label class="fl" for="staffName">Staff name</label>
       <input class="inp" id="staffName" type="text" placeholder="e.g. Staff name" autocomplete="off">
+      <p class="hint">Renaming updates bookings, booked hours, salary entries, notes and the staff app login link automatically.</p>
       <label class="fl" for="staffPhone">Phone (optional)</label>
       <input class="inp" id="staffPhone" type="tel" placeholder="Phone number" autocomplete="off">
       <label class="fl" for="staffUsername">Staff app username (login)</label>
@@ -3367,6 +3372,58 @@ function staffBookedHours(name,y,m){
   });
   return Math.round(total*100)/100;
 }
+/* Rename a staff member everywhere the old name is referenced, so booked
+   hours, attendance (kept on the staff card by id), salary entries, notes
+   and the staff-app signup link all follow the new name. */
+function staffNameMatches(val,oldName){
+  var v=String(val||"").trim().toLowerCase(),o=String(oldName||"").trim().toLowerCase();
+  if(!v||!o)return false;
+  if(v===o)return true;
+  /* Owner bookings were saved as "Abdul" before the Akmal card existed. */
+  return o==="akmal"&&v==="abdul";
+}
+function staffReplaceNameInText(text,oldName,newName){
+  var t=String(text||"");
+  var escRe=String(oldName).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  return t.replace(new RegExp("(^|[^A-Za-z0-9])"+escRe+"(?![A-Za-z0-9])","gi"),function(m,pre){return pre+newName;});
+}
+function staffRenameReferences(st,oldName,newName,oldUsername){
+  if(!st||!oldName||oldName===newName)return;
+  var now=Date.now();
+  (Array.isArray(state.bookings)?state.bookings:[]).forEach(function(b){
+    if(!b)return;var changed=false;
+    ["bookedBy","lastActionBy","cancelledBy","rescheduledBy","editedBy","restoredBy"].forEach(function(f){
+      if(staffNameMatches(b[f],oldName)){b[f]=newName;changed=true;}
+    });
+    if(changed)b.updatedAt=Math.max(now,(Number(b.updatedAt)||0)+1);
+  });
+  (Array.isArray(state.bookingNotes)?state.bookingNotes:[]).forEach(function(n){
+    if(!n)return;var changed=false;
+    ["addedBy","doneBy"].forEach(function(f){
+      if(staffNameMatches(n[f],oldName)){n[f]=newName;changed=true;}
+    });
+    var txt=staffReplaceNameInText(n.text,oldName,newName);
+    if(txt!==n.text){n.text=txt;changed=true;}
+    if(changed)n.updatedAt=Math.max(now,(Number(n.updatedAt)||0)+1);
+  });
+  (Array.isArray(state.entries)?state.entries:[]).forEach(function(e){
+    if(!e)return;
+    var linked=e.staffId===st.id||staffNameMatches(e.staffName,oldName);
+    if(!linked)return;
+    e.staffId=st.id;e.staffName=newName;
+    if(e.notes)e.notes=staffReplaceNameInText(e.notes,oldName,newName);
+  });
+  (Array.isArray(state.notes)?state.notes:[]).forEach(function(n){
+    if(n&&n.text)n.text=staffReplaceNameInText(n.text,oldName,newName);
+  });
+  (Array.isArray(state.authUsers)?state.authUsers:[]).forEach(function(u){
+    if(!u)return;
+    var linked=(oldUsername&&u.username===oldUsername)||(st.username&&u.username===st.username)||staffNameMatches(u.linkedStaffName,oldName);
+    if(!linked)return;
+    u.linkedStaffName=newName;
+    if(staffNameMatches(u.name,oldName))u.name=newName;
+  });
+}
 function staffInitial(name){var t=String(name||"?").trim();return esc((t.charAt(0)||"?").toUpperCase());}
 
 /* ---------- staff app accounts (owner approval) ---------- */
@@ -3507,7 +3564,7 @@ function renderStaff(){
   var arrangeHint=$("staffArrangeHint");
   if(arrangeHint)arrangeHint.textContent=staffArrangeMode
     ?"Arrange mode: drag ⠿ (or long-press a box) to move it · ‹ › moves a box · tap ✓ Done when finished"
-    :"Tap a box for details & pay · tap ✎ Edit to arrange staff order";
+    :"Tap a box for details & pay · ✎ on a card edits name · tap ✎ Edit to arrange order";
   $("staffList").classList.toggle("arranging",staffArrangeMode);
   renderStaffAuthPending(list);
   if(!list.length){
@@ -3534,6 +3591,7 @@ function renderStaff(){
         '<span><b>'+inr(paidE?paidAmt:due)+'</b><small>'+(paidE?"salary paid":"salary due")+'</small></span>'+
         '<span><b>'+booked+' hr</b><small>booked</small></span>'+
         '</span>'+note+'</button>'+
+        (staffArrangeMode?'':'<button type="button" class="staff-gedit" data-staff-edit="'+esc(st.id)+'" aria-label="Edit '+esc(st.name)+' name and details" title="Edit name">✎</button>')+
         (staffArrangeMode?('<span class="staff-gmove">'+
         '<button type="button" data-staff-move="-1" data-move-id="'+esc(st.id)+'" aria-label="Move '+esc(st.name)+' earlier"'+(idx===0?" disabled":"")+'>‹</button>'+
         '<button type="button" data-staff-move="1" data-move-id="'+esc(st.id)+'" aria-label="Move '+esc(st.name)+' later"'+(idx===list.length-1?" disabled":"")+'>›</button>'+
@@ -3544,6 +3602,12 @@ function renderStaff(){
         if(staffArrangeMode)return;
         if(Date.now()-staffDragSuppressClick<350)return;
         staffSelectedId=b.dataset.staffId;staffHoursDate=null;staffChipReveal=true;renderStaff();
+      };
+    });
+    Array.prototype.forEach.call($("staffList").querySelectorAll("[data-staff-edit]"),function(b){
+      b.onclick=function(e){
+        e.stopPropagation();
+        var cur=staffById(b.dataset.staffEdit);if(cur)showStaffForm(cur);
       };
     });
     Array.prototype.forEach.call($("staffList").querySelectorAll("[data-staff-move]"),function(b){
@@ -3787,6 +3851,9 @@ $("staffSaveBtn").onclick=function(){
   var phone=$("staffPhone").value.trim(),role=$("staffRole").value.trim();
   var username=$("staffUsername").value.trim().toLowerCase().replace(/\s+/g,"");
   if(username&&!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)){toast("Username: 3-40 letters, numbers, dot, dash or underscore");$("staffUsername").focus();return;}
+  if(name.toLowerCase()==="abdul"){toast("Use Akmal for the owner card");$("staffName").focus();return;}
+  var dupName=ensureStaff().filter(function(x){return x.name.toLowerCase()===name.toLowerCase()&&x.id!==staffEditingId;})[0];
+  if(dupName){toast("Staff name already exists: "+dupName.name);$("staffName").focus();return;}
   var dupUser=ensureStaff().filter(function(x){return username&&x.username===username&&x.id!==staffEditingId;})[0];
   if(dupUser){toast("Username already linked to "+dupUser.name);$("staffUsername").focus();return;}
   var salaryType=($("staffSalaryType").value==="daily"||$("staffSalaryType").value==="hourly")?$("staffSalaryType").value:"monthly";
@@ -3801,8 +3868,13 @@ $("staffSaveBtn").onclick=function(){
   hourlyRate=Math.round(hourlyRate*100)/100;
   if(staffEditingId){
     var cur=staffById(staffEditingId);
-    if(cur){cur.name=name;cur.phone=phone;cur.role=role;cur.username=username;cur.salaryType=salaryType;cur.monthlySalary=monthlySalary;cur.dailySalary=dailySalary;cur.hourlyRate=hourlyRate;staffSelectedId=cur.id;normalizeStaffData(state);}
-    toast("Staff updated ✓");
+    if(cur){
+      var oldName=cur.name,oldUsername=cur.username;
+      cur.name=name;cur.phone=phone;cur.role=role;cur.username=username;cur.salaryType=salaryType;cur.monthlySalary=monthlySalary;cur.dailySalary=dailySalary;cur.hourlyRate=hourlyRate;staffSelectedId=cur.id;
+      if(oldName!==name)staffRenameReferences(cur,oldName,name,oldUsername);
+      normalizeStaffData(state);
+    }
+    toast(oldName&&oldName!==name?("Name updated: "+oldName+" → "+name+" ✓"):"Staff updated ✓");
   }else{
     var st={id:uid(),name:name,phone:phone,role:role,username:username,salaryType:salaryType,monthlySalary:monthlySalary,dailySalary:dailySalary,hourlyRate:hourlyRate,attendance:{},order:staffNextOrder()};
     ensureStaff().push(st);staffSelectedId=st.id;
