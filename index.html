@@ -457,15 +457,18 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
 .staff-total{background:linear-gradient(120deg,rgba(16,185,129,.22),rgba(8,18,14,.72));border:1px solid rgba(52,211,153,.42);border-radius:15px;padding:13px 15px;margin:14px 0;font-weight:700}
 .staff-total b{color:#a7f3d0;font-family:"Barlow Condensed",sans-serif;font-size:28px;margin-right:6px}
 .staff-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-.staff-day{aspect-ratio:.92;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);border-radius:11px;padding:5px 2px;text-align:center;font-weight:700;color:#c6d4ca;min-height:46px}
-.staff-day small{display:block;font-size:11px;margin-top:2px;min-height:14px}
-.staff-day.present{background:linear-gradient(160deg,rgba(16,185,129,.42),rgba(10,92,61,.55));border-color:rgba(52,211,153,.75);color:#fff}
-.staff-day.present small{color:#a7f3d0}
-.staff-day.double{background:linear-gradient(160deg,rgba(245,197,66,.55),rgba(16,185,129,.55));border-color:var(--gold);color:#fff}
-.staff-day.double small{color:#ffe9a8}
+.staff-day{display:flex;flex-direction:column;align-items:stretch;gap:3px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);border-radius:11px;padding:4px 3px 3px;text-align:center;font-weight:700;color:#c6d4ca;min-height:58px;overflow:hidden}
+.staff-day .sd-num{font-size:13px;line-height:1;text-align:center}
+.staff-day.has-att{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.18);color:#fff}
+.staff-day.double{border-color:var(--gold)}
+.att-names{display:flex;flex-direction:column;gap:2px;flex:1;justify-content:center;min-height:0}
+.att-name{display:block;flex:1;min-height:16px;border-radius:6px;padding:2px 1px;font-size:9.5px;font-weight:800;line-height:1.15;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att-names.multi .att-name{min-height:13px;padding:1px;font-size:8.5px}
+.att-name.me{box-shadow:inset 0 0 0 2px rgba(255,255,255,.92)}
 .staff-day.today{outline:2px solid var(--gold);color:#fff}
 .staff-day.blank{visibility:hidden}
-.staff-legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:12px}
+.staff-legend{display:flex;gap:7px 12px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:12px}
+.staff-legend .lg-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .staff-day.sel{outline:2px solid var(--gold);outline-offset:1px}
 .staff-hours{margin-top:12px;border:1px solid rgba(52,211,153,.42);border-radius:14px;padding:12px 13px;background:rgba(16,185,129,.08)}
 .staff-hours .sh-title{font-weight:800;margin-bottom:8px}
@@ -580,7 +583,7 @@ html[data-mode="light"] .search,html[data-mode="light"] .inp{background:#fff;col
 html[data-mode="light"] .bottomnav{background:rgba(255,255,255,.96);border-top-color:var(--line)}html[data-mode="light"] .bottomnav button{color:#647468}html[data-mode="light"] .bottomnav button.on{background:#e6f5ec;color:#0a7a55}
 html[data-mode="light"] .sheet{background:#fff}html[data-mode="light"] .sheet-wrap{background:rgba(20,40,28,.45)}
 html[data-mode="light"] .toggle button{background:#eef4ee;color:#40584a}html[data-mode="light"] label.fl{color:#40584a}html[data-mode="light"] .x{background:#eef4ee}
-html[data-mode="light"] .day,html[data-mode="light"] .staff-day{background:#f7fbf5;border-color:var(--line);color:#40584a}html[data-mode="light"] .day.has{background:#dcf2e4;color:#123524}html[data-mode="light"] .day.today,html[data-mode="light"] .staff-day.today{color:#123524}
+html[data-mode="light"] .day,html[data-mode="light"] .staff-day{background:#f7fbf5;border-color:var(--line);color:#40584a}html[data-mode="light"] .day.has{background:#dcf2e4;color:#123524}html[data-mode="light"] .day.today,html[data-mode="light"] .staff-day.today{color:#123524}html[data-mode="light"] .staff-day.has-att{background:#eef7f0;color:#123524}
 html[data-mode="light"] .staff-days{background:#e6f5ec;color:#0a7a55}html[data-mode="light"] .staff-days b{color:#123524}
 html[data-mode="light"] .staff-chip{background:#fff;color:#647468}html[data-mode="light"] .staff-chip.on{background:#dcf2e4;color:#0a5c3d;border-color:rgba(16,185,129,.55);box-shadow:none}
 html[data-mode="light"] .staff-total{background:#eaf6ee;color:#123524}html[data-mode="light"] .staff-total b{color:#0a7a55}
@@ -1107,7 +1110,7 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
 <!-- STAFF REGISTER -->
 <div class="sheet-wrap" id="staffWrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="Staff Register">
   <div class="staff-head"><h2>👥 Staff Register</h2><button class="x" id="staffClose" aria-label="Close staff register">✕</button></div>
-  <p class="staff-sub">Add staff, tap a name, then tap dates in the calendar to mark present — or enter hours for per-hour (commission) staff.</p>
+  <p class="staff-sub">Add staff, tap a name, then tap dates to mark present. The calendar shows who was there each day — split with short names when two staff were present; empty means leave / absent.</p>
   <div id="staffMain">
     <button class="btn staff-add" id="staffAddBtn">＋ Add staff</button>
     <button class="btn ghost staff-arrange-btn" id="staffArrangeBtn" type="button" aria-pressed="false">✎ Edit</button>
@@ -3425,6 +3428,53 @@ function staffRenameReferences(st,oldName,newName,oldUsername){
   });
 }
 function staffInitial(name){var t=String(name||"?").trim();return esc((t.charAt(0)||"?").toUpperCase());}
+/* Each staff member gets a fixed, distinct colour (by their order in the
+   staff list) so attendance cells can be read at a glance. */
+var STAFF_COLORS=[
+  {bg:"#0a9d6e",fg:"#ffffff"},{bg:"#2563eb",fg:"#ffffff"},
+  {bg:"#f59e0b",fg:"#2a1a00"},{bg:"#7c3aed",fg:"#ffffff"},
+  {bg:"#e11d48",fg:"#ffffff"},{bg:"#0891b2",fg:"#ffffff"},
+  {bg:"#ea580c",fg:"#ffffff"},{bg:"#4d7c0f",fg:"#ffffff"},
+  {bg:"#db2777",fg:"#ffffff"},{bg:"#4f46e5",fg:"#ffffff"}
+];
+function staffColor(st,list){
+  var arr=list||staffSorted(),idx=-1;
+  arr.forEach(function(x,i){if(st&&x.id===st.id)idx=i;});
+  if(idx<0){var h=0,nm=String((st&&st.name)||"");for(var i=0;i<nm.length;i++)h=(h*31+nm.charCodeAt(i))>>>0;idx=h;}
+  return STAFF_COLORS[idx%STAFF_COLORS.length];
+}
+/* Short name for split cells: first name only; if another staff shares that
+   first name, add the surname initial so the two stay apart. */
+function staffShortName(st,list){
+  var parts=String((st&&st.name)||"").trim().split(/\s+/).filter(Boolean);
+  if(!parts.length)return "?";
+  var first=parts[0],dup=false;
+  (list||staffSorted()).forEach(function(x){
+    if(!st||x.id===st.id)return;
+    var xp=String(x.name||"").trim().split(/\s+/).filter(Boolean);
+    if(xp.length&&xp[0].toLowerCase()===first.toLowerCase())dup=true;
+  });
+  var short=(dup&&parts[1])?first+" "+parts[1].charAt(0).toUpperCase():first;
+  return short.length>8?short.slice(0,8):short;
+}
+/* Everyone present on a date (any staff), in staff-list order.
+   No entry = leave / absent, so that staff simply does not appear. */
+function staffPresentOn(ds,list){
+  var out=[];
+  (list||staffSorted()).forEach(function(st){
+    var v=Number(st&&st.attendance?st.attendance[ds]:0);
+    if(isFinite(v)&&v>0)out.push({staff:st,val:v});
+  });
+  return out;
+}
+/* Cell label: full name when one staff was there, short name when the cell
+   is split; ★ marks a double day, hours shown for per-hour staff. */
+function staffAttLabel(entry,multi,list){
+  var st=entry.staff;
+  var nm=multi?staffShortName(st,list):String(st.name||"").trim();
+  if(staffSalaryType(st)==="hourly")return nm+" "+staffHoursText(entry.val)+"h";
+  return entry.val===2?nm+" ★":nm;
+}
 
 /* ---------- staff app accounts (owner approval) ---------- */
 function staffAuthUsers(){normalizeBookingsData(state);return state.authUsers||[];}
@@ -3577,13 +3627,13 @@ function renderStaff(){
       var booked=staffHoursText(staffBookedHours(st.name,staffCursor.y,staffCursor.m));
       var paidE=staffSalaryPaidEntry(st,staffCursor.y,staffCursor.m),due=Math.round(staffMonthSalary(st,staffCursor.y,staffCursor.m));
       var paidAmt=paidE?Math.round((+paidE.cash||0)+(+paidE.bank||0)):0;
-      var authU=staffAuthUser(st.username);
+      var authU=staffAuthUser(st.username),stCol=staffColor(st,list);
       var authNote=st.username?('<span class="staff-gnote">🔐 '+esc(st.username)+' · '+(authU?esc(authU.status):"not signed up")+'</span>'):'<span class="staff-gnote">🔐 no username linked</span>';
       var note=(paidE?'<span class="staff-gnote paid">✓ Salary paid</span>'
         :(dbl?'<span class="staff-gnote">★ '+dbl+' double day'+(dbl===1?"":"s")+'</span>':''))+authNote;
       return '<div class="staff-gcard" data-staff-card="'+esc(st.id)+'">'+
         '<button type="button" class="staff-gmain" data-staff-id="'+esc(st.id)+'" aria-label="Open '+esc(st.name)+' details and salary pay">'+
-        '<span class="staff-gtop"><span class="avatar">'+staffInitial(st.name)+'</span>'+
+        '<span class="staff-gtop"><span class="avatar" style="background:'+stCol.bg+';color:'+stCol.fg+'">'+staffInitial(st.name)+'</span>'+
         '<span class="staff-gname">'+esc(st.name)+'</span>'+
         (staffArrangeMode?'<span class="staff-drag" data-staff-drag="'+esc(st.id)+'" title="Drag to arrange" aria-hidden="true">⠿</span>':'')+'</span>'+
         '<span class="staff-gstats">'+
@@ -3632,8 +3682,8 @@ function renderStaff(){
   var staffSwitchEl=$("staffSwitch"),staffSwitchScroll=staffSwitchEl?staffSwitchEl.scrollLeft:0;
   if(staffSwitchEl){
     staffSwitchEl.innerHTML=list.map(function(st){
-      var on=st.id===sel.id;
-      return '<button type="button" class="staff-chip'+(on?" on":"")+'" data-staff-switch="'+esc(st.id)+'" aria-pressed="'+on+'" aria-label="Show '+esc(st.name)+'"><span class="avatar">'+staffInitial(st.name)+'</span>'+esc(st.name)+'</button>';
+      var on=st.id===sel.id,chipCol=staffColor(st,list);
+      return '<button type="button" class="staff-chip'+(on?" on":"")+'" data-staff-switch="'+esc(st.id)+'" aria-pressed="'+on+'" aria-label="Show '+esc(st.name)+'"><span class="avatar" style="background:'+chipCol.bg+';color:'+chipCol.fg+'">'+staffInitial(st.name)+'</span>'+esc(st.name)+'</button>';
     }).join("");
     Array.prototype.forEach.call(staffSwitchEl.querySelectorAll("[data-staff-switch]"),function(b){
       b.onclick=function(){
@@ -3674,14 +3724,24 @@ function renderStaff(){
   for(var d=1;d<=dim;d++){
     var ds=monthPrefix+String(d).padStart(2,"0");
     var attVal=+sel.attendance[ds]||0,present=attVal>0,doubleDay=!selHourly&&attVal===2;
-    var cellLabel=selHourly?(present?staffHoursText(attVal)+" hr":""):(doubleDay?"★ 2 Double":(present?"✓ Present":""));
-    var ariaExtra=selHourly?(present?(", "+staffHoursText(attVal)+" hours"):", no hours"):(doubleDay?" double day, counted as 2":(present?" present":" absent"));
-    html+='<button class="staff-day'+(present?" present":"")+(doubleDay?" double":"")+(ds===today?" today":"")+(ds===staffHoursDate?" sel":"")+'" data-staff-date="'+ds+'" aria-label="'+esc(fmtDate(ds)+ariaExtra)+'" aria-pressed="'+present+'">'+d+'<small>'+cellLabel+'</small></button>';
+    var here=staffPresentOn(ds,list),multi=here.length>1;
+    var namesHtml=here.length?'<span class="att-names'+(multi?" multi":"")+'">'+here.map(function(en){
+      var c=staffColor(en.staff,list);
+      return '<span class="att-name'+(en.staff.id===sel.id?" me":"")+'" style="background:'+c.bg+';color:'+c.fg+'" title="'+esc(en.staff.name)+'">'+esc(staffAttLabel(en,multi,list))+'</span>';
+    }).join("")+'</span>':"";
+    var ariaNames=here.length?here.map(function(en){
+      return en.staff.name+(staffSalaryType(en.staff)==="hourly"?(" "+staffHoursText(en.val)+" hours"):(en.val===2?" double day":" present"));
+    }).join(", "):"no staff present, leave";
+    html+='<button class="staff-day'+(here.length?" has-att":"")+(doubleDay?" double":"")+(ds===today?" today":"")+(ds===staffHoursDate?" sel":"")+'" data-staff-date="'+ds+'" aria-label="'+esc(fmtDate(ds)+": "+ariaNames+". Tap to mark "+sel.name)+'" aria-pressed="'+present+'"><span class="sd-num">'+d+'</span>'+namesHtml+'</button>';
   }
   $("staffCal").innerHTML=html;
-  $("staffLegend").innerHTML=selHourly
-    ?'<span>Tap a date, enter hours worked (e.g. 3 or 2.5)</span><span>Salary = total hours × ₹/hour</span>'
-    :'<span>✓ Present (1)</span><span>★ Double day (2)</span><span>Tap a date: absent → present → double → absent</span>';
+  var legendNames=list.map(function(st){
+    var c=staffColor(st,list);
+    return '<span><i class="lg-dot" style="background:'+c.bg+'"></i>'+esc(st.name)+'</span>';
+  }).join("");
+  $("staffLegend").innerHTML=legendNames+(selHourly
+    ?'<span>Tap a date = '+esc(sel.name)+' hours</span><span>Empty = leave / absent</span>'
+    :'<span>★ double day</span><span>Tap a date: '+esc(sel.name)+' absent → present → double → absent</span><span>Empty = leave / absent</span>');
   var hoursBox=$("staffHoursBox");
   if(selHourly&&staffHoursDate){
     hoursBox.style.display="";
