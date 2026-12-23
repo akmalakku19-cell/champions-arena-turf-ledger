@@ -871,6 +871,15 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
 #bookingWrap .bk-an-head h3{font-size:14px}
 #bookingWrap .bk-an-filter{min-height:32px}
 @media(max-width:380px){#bookingWrap .bk-chip{min-height:52px}#bookingWrap .bk-chip .h{font-size:12px}}
+/* Attendance full-cell override (late, wins over pill/strip rules):
+   colour paints the button itself edge to edge; names are plain text. */
+.staff-cal .staff-day.has-att{padding:0!important;border:0!important;overflow:hidden!important}
+.staff-cal .staff-day.has-att .att-names{position:absolute!important;inset:0!important;margin:0!important;padding:0!important;display:flex!important;flex-direction:column!important;background:transparent!important;border:0!important;border-radius:0!important}
+.staff-cal .staff-day.has-att .att-name{flex:1 1 0!important;width:100%!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.staff-cal .staff-day.has-att .att-name+.att-name{border-top:2px solid rgba(255,255,255,.55)!important}
+.staff-cal .staff-day.has-att .att-label{background:transparent!important;border:0!important;border-radius:0!important;padding:0!important;box-shadow:none!important}
+.staff-cal .staff-day.has-att.double{box-shadow:inset 0 0 0 2px var(--gold)}
+html[data-mode="light"] .staff-cal .staff-day.has-att{color:#fff}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -3733,12 +3742,17 @@ function renderStaff(){
     var here=staffPresentOn(ds,list),multi=here.length>1;
     var namesHtml=here.length?'<span class="att-names'+(multi?" multi":"")+'">'+here.map(function(en){
       var c=staffColor(en.staff,list);
-      return '<span class="att-name'+(en.staff.id===sel.id?" me":"")+'" style="background:'+c.bg+';color:'+c.fg+'" title="'+esc(en.staff.name)+'"><span class="att-label">'+esc(staffAttLabel(en,multi,list))+'</span></span>';
+      return '<span class="att-name'+(en.staff.id===sel.id?" me":"")+'" style="color:'+c.fg+'" title="'+esc(en.staff.name)+'"><span class="att-label">'+esc(staffAttLabel(en,multi,list))+'</span></span>';
     }).join("")+'</span>':"";
+    /* Paint the cell button itself: one colour full cell, or hard-stop
+       split gradient when 2+ staff present — edge to edge, no pill. */
+    var cellStyle="";
+    if(here.length===1)cellStyle=' style="background:'+staffColor(here[0].staff,list).bg+'"';
+    else if(here.length>1){var seg=100/here.length;cellStyle=' style="background:linear-gradient(to bottom,'+here.map(function(en,i){var bg=staffColor(en.staff,list).bg;return bg+" "+(i*seg)+"% "+((i+1)*seg)+"%";}).join(",")+')"';}
     var ariaNames=here.length?here.map(function(en){
       return en.staff.name+(staffSalaryType(en.staff)==="hourly"?(" "+staffHoursText(en.val)+" hours"):(en.val===2?" double day":" present"));
     }).join(", "):"no staff present, leave";
-    html+='<button class="staff-day'+(here.length?" has-att":"")+(doubleDay?" double":"")+(ds===today?" today":"")+(ds===staffHoursDate?" sel":"")+'" data-staff-date="'+ds+'" aria-label="'+esc(fmtDate(ds)+": "+ariaNames+". Tap to mark "+sel.name)+'" aria-pressed="'+present+'"><span class="sd-num">'+d+'</span>'+namesHtml+'</button>';
+    html+='<button class="staff-day'+(here.length?" has-att":"")+(doubleDay?" double":"")+(ds===today?" today":"")+(ds===staffHoursDate?" sel":"")+'"'+cellStyle+' data-staff-date="'+ds+'" aria-label="'+esc(fmtDate(ds)+": "+ariaNames+". Tap to mark "+sel.name)+'" aria-pressed="'+present+'"><span class="sd-num">'+d+'</span>'+namesHtml+'</button>';
   }
   $("staffCal").innerHTML=html;
   var legendNames=list.map(function(st){
