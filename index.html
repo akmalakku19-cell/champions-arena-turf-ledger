@@ -457,14 +457,20 @@ body{background:radial-gradient(120% 60% at 50% -10%,var(--th-bgglow) 0%,#050807
 .staff-total{background:linear-gradient(120deg,rgba(16,185,129,.22),rgba(8,18,14,.72));border:1px solid rgba(52,211,153,.42);border-radius:15px;padding:13px 15px;margin:14px 0;font-weight:700}
 .staff-total b{color:#a7f3d0;font-family:"Barlow Condensed",sans-serif;font-size:28px;margin-right:6px}
 .staff-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-.staff-day{display:flex;flex-direction:column;align-items:stretch;gap:3px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);border-radius:11px;padding:4px 3px 3px;text-align:center;font-weight:700;color:#c6d4ca;min-height:58px;overflow:hidden}
+.staff-day{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:3px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);border-radius:11px;padding:4px 3px 3px;text-align:center;font-weight:700;color:#c6d4ca;min-height:58px;overflow:hidden}
+/* Attendance: the whole cell fills with the present staff member's colour,
+   name inside; two or more present split the cell into equal halves. */
 .staff-day .sd-num{font-size:13px;line-height:1;text-align:center}
-.staff-day.has-att{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.18);color:#fff}
+.staff-day.has-att{padding:0;border-color:transparent;color:#fff}
+.staff-cal .staff-day.has-att .sd-num{position:absolute;top:3px;left:0;right:0;z-index:2;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5);pointer-events:none}
 .staff-day.double{border-color:var(--gold)}
-.att-names{display:flex;flex-direction:column;gap:2px;flex:1;justify-content:center;min-height:0}
-.att-name{display:block;flex:1;min-height:16px;border-radius:6px;padding:2px 1px;font-size:9.5px;font-weight:800;line-height:1.15;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.att-names.multi .att-name{min-height:13px;padding:1px;font-size:8.5px}
-.att-name.me{box-shadow:inset 0 0 0 2px rgba(255,255,255,.92)}
+.att-names{position:absolute;inset:0;display:flex;flex-direction:column}
+.att-name{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;padding:13px 2px 2px;font-size:10px;font-weight:800;line-height:1.15;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att-names.multi .att-name{padding:1px 2px;font-size:9px}
+.att-names.multi .att-name:first-child{padding-top:13px}
+.att-name+.att-name{border-top:2px solid rgba(255,255,255,.55)}
+.att-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att-name.me{box-shadow:inset 0 0 0 2px rgba(255,255,255,.9)}
 .staff-day.today{outline:2px solid var(--gold);color:#fff}
 .staff-day.blank{visibility:hidden}
 .staff-legend{display:flex;gap:7px 12px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:12px}
@@ -546,7 +552,7 @@ main{padding:12px 12px 4px}.avg{font-size:13px;margin-bottom:8px}.grid2{gap:8px}
 .toggle button{min-height:36px;border-radius:999px;font-size:13px}.sec{font-size:11px;margin:14px 0 6px}label.fl{font-size:12px;margin:8px 0 4px}
 .amt-box{border-radius:13px;padding:10px}.chip{padding:5px 9px;border-radius:999px;font-size:12px}
 .staff-row{border-radius:13px;padding:10px 11px}.staff-days{min-width:64px;padding:5px 8px}.staff-days b{font-size:20px}.avatar{width:38px;height:38px}
-.day{min-height:42px;border-radius:10px}.staff-day{min-height:42px;border-radius:10px}
+.day{min-height:42px;border-radius:10px}.staff-day{min-height:52px;border-radius:10px}
 .alertbox{border:1px solid rgba(217,169,74,.5);background:rgba(217,169,74,.10);border-radius:13px;padding:10px 12px;margin:0 0 10px;font-size:13px;line-height:1.5}
 .alertbox b{color:#e8c26a}.alertbox .danger{color:#f0766f;font-weight:800}
 .quickrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.quickrow button{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:13px;min-height:52px;font-size:11px;font-weight:700;padding:6px 2px}.quickrow span{display:block;font-size:17px;margin-bottom:2px}
@@ -1110,7 +1116,7 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
 <!-- STAFF REGISTER -->
 <div class="sheet-wrap" id="staffWrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="Staff Register">
   <div class="staff-head"><h2>👥 Staff Register</h2><button class="x" id="staffClose" aria-label="Close staff register">✕</button></div>
-  <p class="staff-sub">Add staff, tap a name, then tap dates to mark present. The calendar shows who was there each day — split with short names when two staff were present; empty means leave / absent.</p>
+  <p class="staff-sub">Add staff, tap a name, then tap dates to mark present. Each day's cell fills with the colour of who was there, name inside — split in halves with short names when two staff were present; empty means leave / absent.</p>
   <div id="staffMain">
     <button class="btn staff-add" id="staffAddBtn">＋ Add staff</button>
     <button class="btn ghost staff-arrange-btn" id="staffArrangeBtn" type="button" aria-pressed="false">✎ Edit</button>
@@ -3727,7 +3733,7 @@ function renderStaff(){
     var here=staffPresentOn(ds,list),multi=here.length>1;
     var namesHtml=here.length?'<span class="att-names'+(multi?" multi":"")+'">'+here.map(function(en){
       var c=staffColor(en.staff,list);
-      return '<span class="att-name'+(en.staff.id===sel.id?" me":"")+'" style="background:'+c.bg+';color:'+c.fg+'" title="'+esc(en.staff.name)+'">'+esc(staffAttLabel(en,multi,list))+'</span>';
+      return '<span class="att-name'+(en.staff.id===sel.id?" me":"")+'" style="background:'+c.bg+';color:'+c.fg+'" title="'+esc(en.staff.name)+'"><span class="att-label">'+esc(staffAttLabel(en,multi,list))+'</span></span>';
     }).join("")+'</span>':"";
     var ariaNames=here.length?here.map(function(en){
       return en.staff.name+(staffSalaryType(en.staff)==="hourly"?(" "+staffHoursText(en.val)+" hours"):(en.val===2?" double day":" present"));
