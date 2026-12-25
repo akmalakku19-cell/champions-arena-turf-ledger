@@ -853,12 +853,12 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
 #bookingWrap .bk-chip.booked{background:rgba(185,28,28,.22);border-color:rgba(248,113,113,.38)}
 .bk-datenav{display:flex;align-items:center;gap:6px;margin:2px 0 4px}
 .bk-datenav .navbtn{width:32px;height:36px;border-radius:999px}
-.bk-datepills{position:relative;display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none;padding:6px 2px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.bk-datepills{position:relative;display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none;padding:6px 2px;-webkit-overflow-scrolling:touch}
 .bk-datepills::-webkit-scrollbar{display:none}
 .bk-datepill{flex:none;min-width:48px;padding:5px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.035);color:rgba(255,255,255,.62);font:inherit;cursor:pointer;text-align:center;line-height:1.15}
 .bk-datepill small{display:block;font-size:9px;font-weight:800;text-transform:uppercase}
 .bk-datepill b{font-size:13px;color:#fff}
-.bk-datepill{scroll-snap-align:center;transition:transform .18s,box-shadow .18s}
+.bk-datepill{transition:box-shadow .18s}
 .bk-datepill.on{background:linear-gradient(135deg,#10b981,#065f46);border:2px solid #f5d67b;color:#fff;transform:scale(1.12);box-shadow:0 0 0 2px rgba(245,214,123,.25),0 6px 18px rgba(16,185,129,.45);z-index:1;position:relative}
 .bk-datepill.on b{font-size:14px}
 .bk-datepill.today:not(.on){background:linear-gradient(135deg,rgba(245,214,123,.38),rgba(217,180,95,.16));border:2px solid #f5d67b;color:#f5d67b;transform:scale(1.06);box-shadow:0 0 0 2px rgba(245,214,123,.28),0 4px 14px rgba(245,214,123,.35);z-index:1;position:relative}
@@ -877,6 +877,15 @@ html[data-mode="light"] .bk-tabs .nav-plus{border-color:#fff}
 #bookingWrap .bk-actions{margin-top:7px}
 #bookingWrap .bk-actions .btn{min-height:28px;padding:3px 9px;font-size:11.5px;border-radius:999px}
 #bookingWrap .btn{min-height:36px;padding:7px 12px;font-size:13px}
+#bookingWrap .ic,#toolBooking .ic,#toolBkNotes .ic{width:20px;height:20px;flex:none;display:block}
+#bookingWrap .ic-action{width:17px;height:17px}
+#bookingWrap .ic-inline{width:14px;height:14px;display:inline-block;vertical-align:-2px;color:#e8c26a}
+#bookingWrap .bk-tabs button .ni{display:flex;align-items:center;justify-content:center;position:relative}
+#bookingWrap .bk-tabs button .ni .ic{width:19px;height:19px}
+#bookingWrap .head-ic{display:flex;align-items:center;gap:8px}
+#bookingWrap .head-ic .ic{color:#e8c26a}
+#bookingWrap .bk-call{color:#a7f3d0;border-color:rgba(232,194,106,.58);background:linear-gradient(150deg,rgba(232,194,106,.24),rgba(16,185,129,.28) 68%,rgba(6,95,70,.34))}
+#bookingWrap .bk-wa{color:#bbf7d0;border-color:rgba(37,211,102,.62);background:linear-gradient(150deg,rgba(37,211,102,.34),rgba(16,185,129,.20) 62%,rgba(5,46,22,.42))}
 #bookingWrap .bk-tabs{margin:12px 0 0;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));border:1px solid rgba(255,255,255,.09);border-radius:22px;box-shadow:0 10px 24px rgba(0,0,0,.28)}
 #bookingWrap .bk-tabs button{min-height:44px;padding:5px 1px;font-size:10px;border-radius:16px}
 #bookingWrap .bk-tabs button .ni{font-size:17px}
@@ -907,8 +916,8 @@ html[data-mode="light"] .staff-cal .staff-day.has-att{color:#fff}
     <button class="tool" id="toolExport" aria-label="Download backup">⬇</button>
     <button class="tool" id="toolStaff" aria-label="Staff Register" title="Staff Register">👥</button>
     <button class="tool" id="toolNotes" aria-label="Notes" title="Notes">📝<span class="tool-badge" id="notesBadge" hidden></span></button>
-    <button class="tool" id="toolBooking" aria-label="Bookings" title="Bookings">📅</button>
-    <button class="tool bk-bell" id="toolBkNotes" aria-label="Staff notes notifications" title="Staff notes">🔔<span class="tool-badge" id="bkNotesBadge" hidden></span></button>
+    <button class="tool" id="toolBooking" aria-label="Bookings" title="Bookings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
+    <button class="tool bk-bell" id="toolBkNotes" aria-label="Staff notes notifications" title="Staff notes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg><span class="tool-badge" id="bkNotesBadge" hidden></span></button>
     <select class="period" id="periodSel" aria-label="Period">
       <option value="all">All time</option><option value="month" selected>This month</option>
       <option value="lastmonth">Last month</option><option value="year">This year</option>
@@ -1252,7 +1261,7 @@ html[data-mode="light"] .staff-cal .staff-day.has-att{color:#fff}
 
 <!-- BOOKINGS (OWNER) -->
 <div class="sheet-wrap" id="bookingWrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="Bookings">
-  <div class="staff-head"><h2>📅 Bookings</h2><span style="display:flex;gap:8px;align-items:center"><button class="tool bk-bell" id="bkBellBtn" aria-label="Staff notes" title="Staff notes" style="width:38px;height:38px">🔔<span class="tool-badge" id="bkNotesBadge2" hidden></span></button><button class="x" id="bookingClose" aria-label="Close bookings">✕</button></span></div>
+  <div class="staff-head"><h2 class="head-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Bookings</h2><span style="display:flex;gap:8px;align-items:center"><button class="tool bk-bell" id="bkBellBtn" aria-label="Staff notes" title="Staff notes" style="width:38px;height:38px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg><span class="tool-badge" id="bkNotesBadge2" hidden></span></button><button class="x" id="bookingClose" aria-label="Close bookings">✕</button></span></div>
   <p class="staff-sub">Take bookings here yourself, or staff add from their booking app. Staff hours summary is visible only to you.</p>
   <div id="bkDashPane">
   <input type="hidden" id="bkDate" aria-label="Booking date">
@@ -1293,7 +1302,7 @@ html[data-mode="light"] .staff-cal .staff-day.has-att{color:#fff}
   </div>
 
   <div id="bkAnalystPane" hidden>
-    <div class="bk-an-head"><h3>📊 Analyst</h3>
+    <div class="bk-an-head"><h3 class="head-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4v16h16"/><path d="M8 16v-5M12 16V8M16 16v-8"/><path d="m7.5 9.5 4-3 3 2 3.5-3"/></svg>Analyst</h3>
       <select class="inp bk-an-filter" id="bkAnFilter" aria-label="Analyst period">
         <option value="month" selected>This month</option>
         <option value="lastmonth">Last month</option>
@@ -1304,7 +1313,7 @@ html[data-mode="light"] .staff-cal .staff-day.has-att{color:#fff}
   </div>
   <div id="bkNotesPane" hidden>
     <div class="staff-form on" style="display:block">
-      <h3>📝 Add note / task</h3>
+      <h3 class="head-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3.5h9L19 7.5v13H6z"/><path d="M14.5 3.5v4.5H19M9 12h6M9 15.5h6"/></svg>Add note / task</h3>
       <label class="fl" for="bkNoteType">Type</label>
       <select class="inp" id="bkNoteType">
         <option value="Need">🧾 Need — e.g. cricket ball, football</option>
@@ -1320,11 +1329,11 @@ html[data-mode="light"] .staff-cal .staff-day.has-att{color:#fff}
     <div class="bk-list" id="bkNotesList"></div>
   </div>
   <nav class="bk-tabs" aria-label="Booking tabs">
-    <button type="button" id="bkNavDash" class="on" aria-selected="true"><span class="ni">▦</span>Dashboard</button>
-    <button type="button" id="bkNavBooking" aria-selected="false"><span class="ni">📋</span>Booking</button>
+    <button type="button" id="bkNavDash" class="on" aria-selected="true"><span class="ni"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>Dashboard</button>
+    <button type="button" id="bkNavBooking" aria-selected="false"><span class="ni"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 16 2 2 4-4"/></svg></span>Booking</button>
     <button type="button" id="bkNavAdd" class="nav-add" aria-label="Add booking" aria-selected="false"><span class="nav-plus">＋</span></button>
-    <button type="button" id="bkNavAnalyst" aria-selected="false"><span class="ni">📊</span>Analyst</button>
-    <button type="button" id="bkNavNotes" aria-selected="false"><span class="ni">📝<span class="bk-nav-badge" id="bkNotesNavBadge" hidden></span></span>Notes</button>
+    <button type="button" id="bkNavAnalyst" aria-selected="false"><span class="ni"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4v16h16"/><path d="M8 16v-5M12 16V8M16 16v-8"/><path d="m7.5 9.5 4-3 3 2 3.5-3"/></svg></span>Analyst</button>
+    <button type="button" id="bkNavNotes" aria-selected="false"><span class="ni"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3.5h9L19 7.5v13H6z"/><path d="M14.5 3.5v4.5H19M9 12h6M9 15.5h6"/></svg><span class="bk-nav-badge" id="bkNotesNavBadge" hidden></span></span>Notes</button>
   </nav>
 </div></div>
 
@@ -4139,9 +4148,9 @@ function bkFmtHours(h){return (Math.round(h*100)/100).toString().replace(/\.0+$/
 function bkFmtTime(t){var m=bkMins(t),h=Math.floor(m/60)%24,mm=m%60,ap=h>=12?"PM":"AM",h12=h%12||12;return h12+":"+String(mm).padStart(2,"0")+" "+ap;}
 function bkFmtCreatedAt(ts){var n=Number(ts)||0;if(!n)return "";var d=new Date(n);if(isNaN(d.getTime()))return "";return d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"})+", "+d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"});}
 function bkTelHref(phone){var p=String(phone||"").trim();var digits=p.replace(/\D/g,"");if(!digits)return "";return "tel:"+(p.charAt(0)==="+"?"+":"")+digits;}
-function bkCallLink(b){var href=bkTelHref(b.phone);if(!href)return "";return '<a class="bk-call" href="'+href+'" aria-label="Call '+esc(b.customer)+'" title="Call '+esc(b.customer)+'">📞</a>';}
+function bkCallLink(b){var href=bkTelHref(b.phone);if(!href)return "";return '<a class="bk-call" href="'+href+'" aria-label="Call '+esc(b.customer)+'" title="Call '+esc(b.customer)+'"><svg class="ic ic-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6.6 3.8c.3-.3.8-.3 1.1 0l2 2c.3.3.3.8.1 1.2L8.6 8.4a12.5 12.5 0 0 0 7 7l1.4-1.2c.4-.2.9-.2 1.2.1l2 2c.3.3.3.8 0 1.1l-1.2 1.2c-.4.4-1 .6-1.6.5C11.5 18.3 5.7 12.5 4.9 6.6c-.1-.6.1-1.2.5-1.6z"/></svg></a>';}
 function bkWaHref(phone){var d=String(phone||"").replace(/\D/g,"");if(!d)return "";if(d.length===11&&d.charAt(0)==="0")d=d.slice(1);if(d.length===10)d="91"+d;return "https://wa.me/"+d;}
-function bkWaLink(b){var href=bkWaHref(b.phone);if(!href)return "";return '<a class="bk-wa" href="'+href+'" target="_blank" rel="noopener" aria-label="WhatsApp '+esc(b.customer)+'" title="WhatsApp '+esc(b.customer)+'">💬</a>';}
+function bkWaLink(b){var href=bkWaHref(b.phone);if(!href)return "";return '<a class="bk-wa" href="'+href+'" target="_blank" rel="noopener" aria-label="WhatsApp '+esc(b.customer)+'" title="WhatsApp '+esc(b.customer)+'"><svg class="ic ic-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5Z"/><path d="M8.8 8.2c.2-.2.5-.2.7 0l.8.9c.2.2.2.5 0 .7l-.5.6a6.2 6.2 0 0 0 2.4 2.4l.6-.5c.2-.2.5-.2.7 0l.9.8c.2.2.2.5 0 .7l-.6.6c-.2.2-.6.3-.9.2-2.9-.6-5.2-2.9-5.8-5.8-.1-.3 0-.7.2-.9z"/></svg></a>';}
 function bkAbs(b){var p=b.date.split("-");var base=Date.UTC(+p[0],+p[1]-1,+p[2])/60000;var s=base+bkMins(b.start);var e=base+bkMins(b.end);if(e<=s)e+=1440;return[s,e];}
 /* Booking day: 12 AM on the booking date to 12 AM next day; an overnight booking may continue to 6 AM next morning (e.g. 11 PM-6 AM = 7 hr, same booking date). After 6 AM a fresh booking on the next date is required. */
 function bkEndAbsMins(b){var s=bkMins(b.start),e=bkMins(b.end);return e<=s?e+1440:e;}
@@ -4372,7 +4381,7 @@ function bkRenderTable(date,all){
   var p=date.split("-");var base=Date.UTC(+p[0],+p[1]-1,+p[2])/60000;
   var active=all.filter(function(b){return b.status!=="cancelled";});
   function hitAt(h){var s=base+h*60,e=s+60;for(var i=0;i<active.length;i++){var a=bkAbs(active[i]);if(s<a[1]&&a[0]<e)return active[i];}return null;}
-  var html='<div class="bk-head2"><div class="bk-title">Booking Timetable</div><div class="bk-date2"><span>🗓 <b>'+esc(fmtDate(date))+'</b></span><span>🕐 12:00 AM — 12:00 AM next day</span><span><b>24 HOURS</b></span></div></div>';
+  var html='<div class="bk-head2"><div class="bk-title">Booking Timetable</div><div class="bk-date2"><span><svg class="ic ic-inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg> <b>'+esc(fmtDate(date))+'</b></span><span><svg class="ic ic-inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg> 12:00 AM — 12:00 AM next day</span><span><b>24 HOURS</b></span></div></div>';
   html+='<div class="bk-statusbar"><span>STATUS</span><span class="bk-pill free">● FREE</span><span class="bk-pill booked">● BOOKED</span><span>Tap a green slot to book</span></div>';
   html+='<div class="bk-chips bk-slotgrid">';
   for(var h=0;h<24;h++){
@@ -4408,15 +4417,20 @@ function bkDatePillHtml(ds,sel){
   var lab=ds===todayStr()?"● Today":d.toLocaleDateString("en-IN",{weekday:"short"});
   return '<button type="button" class="bk-datepill'+(ds===sel?" on":"")+(ds===todayStr()?" today":"")+'" data-bk-godate="'+ds+'" aria-label="'+esc(fmtDate(ds))+'"'+(ds===sel?' aria-current="date"':'')+'><small>'+lab+'</small><b>'+d.getDate()+' '+d.toLocaleDateString("en-IN",{month:"short"})+'</b></button>';
 }
-function bkCenterPill(pills,smooth){
+function bkCenterPill(pills){
   var on=pills&&pills.querySelector(".bk-datepill.on");if(!on||!pills.clientWidth)return;
+  /* Exact centre: offsetLeft is measured inside the strip itself (strip is
+     position:relative), so selected pill centre == strip centre. No
+     scroll-snap (iOS snapped back to the previous pill) and no smooth
+     scroll, so arrowing back to Today lands Today dead centre. */
+  pills.scrollLeft=Math.max(0,Math.round(on.offsetLeft+on.offsetWidth/2-pills.clientWidth/2));
   var pr=pills.getBoundingClientRect(),orr=on.getBoundingClientRect();
-  var left=Math.max(0,pills.scrollLeft+(orr.left+orr.width/2)-(pr.left+pills.clientWidth/2));
-  if(smooth&&pills.scrollTo)pills.scrollTo({left:left,behavior:"smooth"});else pills.scrollLeft=left;
+  var delta=(orr.left+orr.width/2)-(pr.left+pr.width/2);
+  if(Math.abs(delta)>1)pills.scrollLeft=Math.max(0,pills.scrollLeft+delta);
 }
 function bkCenterAllDatePills(){
-  Array.prototype.forEach.call(document.querySelectorAll(".bk-datepills"),function(p){bkCenterPill(p,false);});
-  setTimeout(function(){Array.prototype.forEach.call(document.querySelectorAll(".bk-datepills"),function(p){bkCenterPill(p,false);});},120);
+  function go(){Array.prototype.forEach.call(document.querySelectorAll(".bk-datepills"),bkCenterPill);}
+  go();requestAnimationFrame(go);setTimeout(go,120);
 }
 function bkDateNavHtml(date,hint){
   var pills="";
@@ -4442,8 +4456,8 @@ function bkBindDateNavRoot(root){
   Array.prototype.forEach.call(root.querySelectorAll("[data-bk-godate]"),bindBtn);
   var pills=root.querySelector(".bk-datepills");
   if(pills){
-    requestAnimationFrame(function(){bkCenterPill(pills,false);});
-    setTimeout(function(){bkCenterPill(pills,false);},60);setTimeout(function(){bkCenterPill(pills,false);},300);
+    bkCenterPill(pills);requestAnimationFrame(function(){bkCenterPill(pills);});
+    setTimeout(function(){bkCenterPill(pills);},60);setTimeout(function(){bkCenterPill(pills);},300);
     var extending=false;
     pills.onscroll=function(){
       if(extending)return;
