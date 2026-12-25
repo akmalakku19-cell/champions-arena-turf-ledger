@@ -1914,14 +1914,14 @@ function updateStaffAttendance(oldEntry,data,staff,shift){
     if(changed){
       var stillLinked=state.entries.some(function(x){return x.id!==oldEntry.id&&x.type==="income"&&x.staffId===oldEntry.staffId&&x.date===oldEntry.date;});
       /* Per-hour staff: hours are entered manually in Staff Register — never delete them from an income edit. */
-      if(!stillLinked){var oldStaff=staffById(oldEntry.staffId);if(oldStaff&&staffSalaryType(oldStaff)!=="hourly")delete oldStaff.attendance[oldEntry.date];}
+      if(!stillLinked){var oldStaff=staffById(oldEntry.staffId);if(oldStaff&&staffSalaryType(oldStaff)!=="hourly")staffSetAttendance(oldStaff,oldEntry.date,0);}
     }
   }
   /* Per-hour (commission) staff: do not auto-add hours from an income entry. */
   if(staff&&data.type==="income"&&staffSalaryType(staff)!=="hourly"){
     var sameLink=oldEntry&&oldEntry.type==="income"&&oldEntry.staffId===staff.id&&oldEntry.date===data.date;
     var existing=+staff.attendance[data.date]||0;
-    staff.attendance[data.date]=sameLink?shift:Math.max(existing,shift);
+    staffSetAttendance(staff,data.date,sameLink?shift:Math.max(existing,shift));
   }
 }
 function fillCatOptions(selected){
@@ -3522,6 +3522,20 @@ function staffRenameReferences(st,oldName,newName,oldUsername){
     e.staffId=st.id;e.staffName=newName;
     if(e.notes)e.notes=staffReplaceNameInText(e.notes,oldName,newName);
   });
+  if(Array.isArray(state.attendanceSync)){
+    var attMap={};
+    state.attendanceSync.forEach(function(r){
+      if(r&&staffNameMatches(r.staffName,oldName)){
+        var tomb={staffName:oldName,date:r.date,value:0,salaryType:r.salaryType||staffSalaryType(st),
+          updatedAt:Math.max(now,(Number(r.updatedAt)||0)+1),updatedBy:"Akmal"};
+        attMap[staffAttKey(tomb.staffName,tomb.date)]=tomb;
+        var moved={staffName:newName,date:r.date,value:Number(st.attendance[r.date])||0,
+          salaryType:staffSalaryType(st),updatedAt:Math.max(now,(Number(r.updatedAt)||0)+2),updatedBy:"Akmal"};
+        attMap[staffAttKey(moved.staffName,moved.date)]=moved;
+      }else if(r)attMap[staffAttKey(r.staffName,r.date)]=r;
+    });
+    state.attendanceSync=Object.keys(attMap).map(function(k){return attMap[k];});
+  }
   (Array.isArray(state.notes)?state.notes:[]).forEach(function(n){
     if(n&&n.text)n.text=staffReplaceNameInText(n.text,oldName,newName);
   });
@@ -3580,6 +3594,136 @@ function staffAttLabel(entry,multi,list){
   var nm=multi?staffShortName(st,list):String(st.name||"").trim();
   if(staffSalaryType(st)==="hourly")return nm+" "+staffHoursText(entry.val)+"h";
   return entry.val===2?nm+" ★":nm;
+}
+
+
+/* ---------- attendance sync with staff app ----------
+   state.attendanceSync holds one timestamped record per staff-date
+   (value 0 = removed tombstone, 1 = present, 2 = double day, or hours
+   for per-hour staff). staff.attendance stays the salary source; every
+   owner edit updates both, and a newer staff-app mark updates both on
+   sync. Max 2 distinct staff present per day. */
+function staffAttKey(name,date){return String(name||"").trim().toLowerCase()+"|"+String(date||"");}
+function staffCleanAttRecord(x){
+  if(!x||typeof x!=="object")return null;
+  var name=String(x.staffName||x.name||"").trim().replace(/\s+/g," ").slice(0,40);
+  var date=/^\d{4}-\d{2}-\d{2}$/.test(x.date||"")?x.date:"";
+  if(!name||name.toLowerCase()==="abdul"||!date)return null;
+  var st=ensureStaff().filter(function(y){return staffNameMatches(y.name,name);})[0];
+  var type=st?staffSalaryType(st):((["monthly","daily","hourly"].indexOf(x.salaryType)>=0)?x.salaryType:"monthly");
+  var v=Number(x.value);if(!isFinite(v)||v<0)v=0;
+  if(type==="hourly")v=Math.min(24,Math.round(v*100)/100);
+  else v=(v>=2)?2:(v>0?1:0);
+  return{staffName:st?st.name:name,date:date,value:v,salaryType:type,
+    updatedAt:Number(x.updatedAt)||0,updatedBy:String(x.updatedBy||"").trim().slice(0,40)};
+}
+function staffAttWins(c,cur){
+  if(!cur)return true;
+  if(c.updatedAt!==cur.updatedAt)return c.updatedAt>cur.updatedAt;
+  return c.value===0&&cur.value>0;
+}
+function ensureAttendanceSync(){
+  if(!Array.isArray(state.attendanceSync))state.attendanceSync=[];
+  var map={};
+  state.attendanceSync.forEach(function(raw){
+    var r=staffCleanAttRecord(raw);if(!r)return;
+    var k=staffAttKey(r.staffName,r.date);
+    if(staffAttWins(r,map[k]))map[k]=r;
+  });
+  /* Seed pre-sync attendance once with an old timestamp, so a newer
+     staff-app mark for the same staff-date always wins over it. */
+  ensureStaff().forEach(function(st){
+    Object.keys(st.attendance||{}).forEach(function(ds){
+      var k=staffAttKey(st.name,ds);
+      if(!map[k])map[k]={staffName:st.name,date:ds,value:Number(st.attendance[ds])||0,
+        salaryType:staffSalaryType(st),updatedAt:1,updatedBy:"Akmal"};
+    });
+  });
+  state.attendanceSync=Object.keys(map).map(function(k){return map[k];});
+  return state.attendanceSync;
+}
+function staffAttRecordMap(){
+  var map={};
+  ensureAttendanceSync().forEach(function(r){map[staffAttKey(r.staffName,r.date)]=r;});
+  return map;
+}
+function staffSetAttendance(st,date,value){
+  if(!st||!/^\d{4}-\d{2}-\d{2}$/.test(date||""))return false;
+  if(date>todayStr()){toast("Future date attendance cannot be marked");return false;}
+  var type=staffSalaryType(st),v=Number(value);
+  if(!isFinite(v)||v<0)v=0;
+  if(type==="hourly")v=Math.min(24,Math.round(v*100)/100);
+  else v=(v>=2)?2:(v>0?1:0);
+  var cur=Number(st.attendance[date])||0;
+  if(v>0&&cur===0){
+    var others=staffPresentOn(date).filter(function(en){return en.staff.id!==st.id;});
+    if(others.length>=2){
+      toast("⚠️ Already 2 staff present on "+fmtDate(date)+" ("+others.map(function(en){return en.staff.name;}).join(", ")+"). Maximum 2 staff per day.");
+      return false;
+    }
+  }
+  if(v>0)st.attendance[date]=v;else delete st.attendance[date];
+  var map=staffAttRecordMap(),k=staffAttKey(st.name,date),old=map[k];
+  map[k]={staffName:st.name,date:date,value:v,salaryType:type,
+    updatedAt:Math.max(Date.now(),(old?Number(old.updatedAt)||0:0)+1),updatedBy:"Akmal"};
+  state.attendanceSync=Object.keys(map).map(function(x){return map[x];});
+  return true;
+}
+function staffApplyAttRecord(r){
+  var st=ensureStaff().filter(function(y){return staffNameMatches(y.name,r.staffName);})[0];
+  if(!st)return false;
+  var cur=Number(st.attendance[r.date])||0;
+  if(r.value>0)st.attendance[r.date]=r.value;else delete st.attendance[r.date];
+  return cur!==r.value;
+}
+function bkMergeAttendance(remote,rejected){
+  var map=staffAttRecordMap(),changed=false,rejectedKeys={};
+  (Array.isArray(rejected)?rejected:[]).forEach(function(rj){
+    if(!rj||!rj.date)return;
+    var k=staffAttKey(rj.staffName,rj.date);rejectedKeys[k]=rj;
+    if(rj.serverRecord){
+      var sr=staffCleanAttRecord(rj.serverRecord);
+      if(sr){map[k]=sr;if(staffApplyAttRecord(sr))changed=true;}
+    }else if(map[k]){
+      var gone=map[k];delete map[k];
+      if(staffApplyAttRecord({staffName:gone.staffName,date:gone.date,value:0}))changed=true;
+    }
+  });
+  (Array.isArray(remote)?remote:[]).forEach(function(raw){
+    var c=staffCleanAttRecord(raw);if(!c)return;
+    var k=staffAttKey(c.staffName,c.date);
+    if(rejectedKeys[k]&&!rejectedKeys[k].serverRecord)return;
+    if(staffAttWins(c,map[k])){
+      map[k]=c;
+      if(staffApplyAttRecord(c))changed=true;
+    }
+  });
+  state.attendanceSync=Object.keys(map).map(function(k){return map[k];});
+  return changed;
+}
+function bkStaffMeta(){
+  var list=staffSorted(),meta=list.map(function(st){
+    var c=staffColor(st,list);
+    return{name:st.name,salaryType:staffSalaryType(st),color:c.bg,fg:c.fg};
+  });
+  if(!meta.some(function(m){return m.name.toLowerCase()==="akmal";}))
+    meta.unshift({name:"Akmal",salaryType:"monthly",color:"#0a9d6e",fg:"#ffffff"});
+  return meta;
+}
+function bkAttendanceRecords(){return ensureAttendanceSync();}
+function staffTouchAttendanceSync(st){
+  /* Salary type changed: re-emit this staff's records with fresh
+     timestamps and values normalised to the new type. */
+  if(!st)return;
+  var map=staffAttRecordMap(),now=Date.now();
+  Object.keys(map).forEach(function(k){
+    var r=map[k];
+    if(!staffNameMatches(r.staffName,st.name))return;
+    var v=Number(st.attendance[r.date])||0;
+    map[k]={staffName:st.name,date:r.date,value:v,salaryType:staffSalaryType(st),
+      updatedAt:Math.max(now,(Number(r.updatedAt)||0)+1),updatedBy:"Akmal"};
+  });
+  state.attendanceSync=Object.keys(map).map(function(k){return map[k];});
 }
 
 /* ---------- staff app accounts (owner approval) ---------- */
@@ -3870,9 +4014,7 @@ function renderStaff(){
         return;
       }
       var curVal=+cur.attendance[ds]||0;
-      if(curVal===0)cur.attendance[ds]=1;
-      else if(curVal===1)cur.attendance[ds]=2;
-      else delete cur.attendance[ds];
+      if(!staffSetAttendance(cur,ds,curVal===0?1:(curVal===1?2:0)))return;
       save();renderStaff();
     };
   });
@@ -4044,6 +4186,7 @@ $("staffSaveBtn").onclick=function(){
       cur.name=name;cur.phone=phone;cur.role=role;cur.username=username;cur.salaryType=salaryType;cur.monthlySalary=monthlySalary;cur.dailySalary=dailySalary;cur.hourlyRate=hourlyRate;staffSelectedId=cur.id;
       if(oldName!==name)staffRenameReferences(cur,oldName,name,oldUsername);
       normalizeStaffData(state);
+      staffTouchAttendanceSync(cur);
     }
     toast(oldName&&oldName!==name?("Name updated: "+oldName+" → "+name+" ✓"):"Staff updated ✓");
   }else{
@@ -4058,13 +4201,13 @@ $("staffHoursSave").onclick=function(){
   var hrs=Number($("staffHoursInput").value);
   if(!isFinite(hrs)||hrs<0||hrs>24){toast("Enter hours between 0 and 24");$("staffHoursInput").focus();return;}
   hrs=Math.round(hrs*100)/100;
-  if(hrs>0)cur.attendance[staffHoursDate]=hrs;else delete cur.attendance[staffHoursDate];
+  if(!staffSetAttendance(cur,staffHoursDate,hrs))return;
   save();renderStaff();
   toast(hrs>0?(staffHoursText(hrs)+" hours saved — "+cur.name+" · "+fmtDate(staffHoursDate)):"Hours cleared — "+fmtDate(staffHoursDate));
 };
 $("staffHoursClear").onclick=function(){
   var cur=staffById(staffSelectedId);if(!cur||!staffHoursDate)return;
-  delete cur.attendance[staffHoursDate];
+  staffSetAttendance(cur,staffHoursDate,0);
   save();renderStaff();toast("Hours cleared — "+fmtDate(staffHoursDate));
 };
 $("staffHoursInput").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("staffHoursSave").click();}});
@@ -4077,8 +4220,16 @@ $("staffEditBtn").onclick=function(){var cur=staffById(staffSelectedId);if(cur)s
 $("staffDeleteBtn").onclick=function(){
   var cur=staffById(staffSelectedId);if(!cur)return;
   confirmBox("Delete staff?","Delete <b>"+esc(cur.name)+"</b> and all attendance records? This cannot be undone.",function(){
+    var map=staffAttRecordMap(),now=Date.now();
+    Object.keys(map).forEach(function(k){
+      var r=map[k];
+      if(staffNameMatches(r.staffName,cur.name))
+        map[k]={staffName:cur.name,date:r.date,value:0,salaryType:r.salaryType,
+          updatedAt:Math.max(now,(Number(r.updatedAt)||0)+1),updatedBy:"Akmal"};
+    });
+    state.attendanceSync=Object.keys(map).map(function(k){return map[k];});
     state.staff=ensureStaff().filter(function(x){return x.id!==cur.id;});
-    staffSelectedId=null;save();renderStaff();toast("Staff deleted");
+    staffSelectedId=null;save();renderStaff();toast("Staff deleted");bkSyncNow(true);
   });
 };
 
@@ -4401,7 +4552,7 @@ function bkSyncNow(silent){
   if(bkSyncBusy){bkSyncPending=true;return Promise.resolve(false);}
   bkSyncBusy=true;bkSyncStatus("Syncing bookings…");
   return fetch(url,{method:"POST",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},
-    body:JSON.stringify({action:"sync",role:"owner",key:bkSyncKey(),bookings:ensureBookings(),notes:ensureBookingNotes(),staffNames:bkStaffNames(),staffAuthLinks:bkStaffAuthLinks(),staffUpdatedAt:Date.now()})})
+    body:JSON.stringify({action:"sync",role:"owner",key:bkSyncKey(),bookings:ensureBookings(),notes:ensureBookingNotes(),staffNames:bkStaffNames(),staffMeta:bkStaffMeta(),attendance:bkAttendanceRecords(),staffAuthLinks:bkStaffAuthLinks(),staffUpdatedAt:Date.now()})})
   .then(function(r){return r.json();})
   .then(function(j){
     bkSyncBusy=false;
@@ -4410,7 +4561,14 @@ function bkSyncNow(silent){
     if(Array.isArray(j.authUsers))state.authUsers=j.authUsers;
     var changed=bkMerge(j.bookings||[],j.rejectedBookings||[]);
     var notesChanged=bkMergeNotes(j.notes||[]);
-    if(changed||notesChanged){bkApplyingRemote=true;save();bkApplyingRemote=false;renderBookings();}
+    var attChanged=bkMergeAttendance(j.attendance||[],j.rejectedAttendance||[]);
+    if(changed||notesChanged||attChanged){bkApplyingRemote=true;save();bkApplyingRemote=false;renderBookings();}
+    if(attChanged&&typeof renderStaff==="function"&&$("staffWrap")&&$("staffWrap").classList.contains("on"))renderStaff();
+    if(Array.isArray(j.rejectedAttendance)&&j.rejectedAttendance.length){
+      var ra=j.rejectedAttendance[0];
+      bkSyncStatus("⚠️ Attendance not accepted — "+(ra.message||"already 2 staff present that day."));
+      toast("⚠️ "+(ra.message||"Attendance not accepted — already 2 staff present that day"));
+    }
     bkRenderNotesBadge();
     if(authChanged&&typeof renderStaff==="function"&&$("staffWrap")&&$("staffWrap").classList.contains("on")&&document.activeElement&&document.activeElement.id!=="staffAuthTempPw"&&document.activeElement.id!=="staffAuthUsername")renderStaff();
     if(Array.isArray(j.rejectedBookings)&&j.rejectedBookings.length){
