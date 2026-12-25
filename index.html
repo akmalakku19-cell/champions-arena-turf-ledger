@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- APP_VERSION:22 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -3640,6 +3641,7 @@ function ensureAttendanceSync(){
     });
   });
   state.attendanceSync=Object.keys(map).map(function(k){return map[k];});
+  try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
   return state.attendanceSync;
 }
 function staffAttRecordMap(){
@@ -4562,7 +4564,7 @@ function bkSyncNow(silent){
     var changed=bkMerge(j.bookings||[],j.rejectedBookings||[]);
     var notesChanged=bkMergeNotes(j.notes||[]);
     var attChanged=bkMergeAttendance(j.attendance||[],j.rejectedAttendance||[]);
-    if(changed||notesChanged||attChanged){bkApplyingRemote=true;save();bkApplyingRemote=false;renderBookings();}
+    bkApplyingRemote=true;save();bkApplyingRemote=false;if(changed||notesChanged||attChanged)renderBookings();
     if(attChanged&&typeof renderStaff==="function"&&$("staffWrap")&&$("staffWrap").classList.contains("on"))renderStaff();
     if(Array.isArray(j.rejectedAttendance)&&j.rejectedAttendance.length){
       var ra=j.rejectedAttendance[0];
@@ -5384,6 +5386,7 @@ $("billDue").value=todayStr();
 applyAccent();buildPad();resetPeriodDefaults();renderAll();
 lockApp();
 if(!state.settings.pinHash||hubSessionUnlocked())showBismillahSplash();
+(function(){try{var cur=22;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
