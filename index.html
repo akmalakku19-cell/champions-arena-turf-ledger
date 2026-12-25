@@ -1759,7 +1759,18 @@ function rowBars(el,map,cls,emptyMsg){
 }
 function catMap(list,type){var m={};list.filter(function(e){return e.type===type;}).forEach(function(e){var cat=(type==="expense"&&isWorkingFeeEntry(e))?"Working fee":e.category;m[cat]=(m[cat]||0)+(+e.cash||0)+(+e.bank||0);});return m;}
 function expenseCatMap(list,t){var m=catMap(list,"expense");if(t&&t.feeAuto>0)m["Working fee"]=(m["Working fee"]||0)+t.feeAuto;return m;}
-/* Expense report: grouped by category only — Category + Amount, no description, no date. */
+/* Expense report: individual entries — Category | Description | Cash | Bank. */
+function expenseRows(list,t){
+  var rows=list.filter(function(e){return e.type==="expense";}).slice()
+    .sort(function(a,b){return String(a.date||"").localeCompare(String(b.date||""));})
+    .map(function(e){return{category:isWorkingFeeEntry(e)?"Working fee":(e.category||"—"),description:e.notes||"—",cash:+e.cash||0,bank:+e.bank||0,date:e.date||""};});
+  if(t&&t.feeMonths&&t.feeMonths.length){
+    t.feeMonths.forEach(function(f){rows.push({category:"Working fee",description:"10% working fee · "+f.month,cash:f.cash||0,bank:f.bank||0,date:f.date||""});});
+  }else if(t&&t.feeAuto>0){
+    rows.push({category:"Working fee",description:"10% working fee",cash:t.feeCashAuto||0,bank:t.feeBankAuto||0,date:""});
+  }
+  return rows;
+}
 function expenseGrouped(list,t){var m=expenseCatMap(list,t);return Object.keys(m).filter(function(k){return m[k]>0;}).sort(function(a,b){return m[b]-m[a]||a.localeCompare(b);}).map(function(k){return{category:k,amount:m[k]};});}
 
 /* ---------- calendar ---------- */
@@ -2025,11 +2036,11 @@ function csvText(r){
   var list=state.entries.filter(function(e){return inRange(e,r);}).sort(function(a,b){return a.date.localeCompare(b.date);});
   var rows=[["Date","Type","Category","Cash (INR)","Bank (INR)","Total (INR)","Notes"]];
   list.forEach(function(e){rows.push([e.date,e.type,e.category,e.cash||0,e.bank||0,(+e.cash||0)+(+e.bank||0),e.notes||""]);});
-  /* Expenses section: grouped Category / Amount only (no description, no date), same as report preview + PDF. */
+  /* Expenses section: Category | Description | Cash | Bank, same as preview + PDF. */
   var t=totals(list);
-  rows.push([],["Expenses"],["Category","Amount (INR)"]);
-  expenseGrouped(list,t).forEach(function(e){rows.push([e.category,e.amount]);});
-  rows.push(["TOTAL (EXPENSES + WORKING FEE)",t.cashExp+t.bankExp]);
+  rows.push([],["Expenses"],["Category","Description","Cash (INR)","Bank (INR)"]);
+  expenseRows(list,t).forEach(function(e){rows.push([e.category,e.description,e.cash||"",e.bank||""]);});
+  rows.push(["TOTAL (EXPENSES + WORKING FEE)","Overall "+(t.cashExp+t.bankExp),t.cashExp,t.bankExp]);
   return rows.map(function(row){return row.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(",");}).join("\r\n");
 }
 /* minimal real PDF (text, multi-page) */
@@ -2144,7 +2155,7 @@ function reportData(r){
   var catTotal=t.exp+t.fee;
   var cats=Object.keys(cmap).filter(function(k){return cmap[k]>0;}).sort(function(a,b){return cmap[b]-cmap[a];})
     .map(function(k,i){return{name:k,value:cmap[k],pct:catTotal?cmap[k]/catTotal*100:0,color:REPORT_COLORS[i%REPORT_COLORS.length]};});
-  var expenses=expenseGrouped(list,t);
+  var expenses=expenseRows(list,t);
   var partners=(state.partners||[]).map(function(p){return{name:p.name,share:+p.share||0,amount:t.net*(+p.share||0)/100};});
   var partnerTotalShare=partners.reduce(function(s,p){return s+p.share;},0);
   var peak=buckets.slice().sort(function(a,b){return b.inc-a.inc;})[0]||{inc:0,label:"—"};
@@ -2311,8 +2322,8 @@ function reportCalendarHtml(d){
 function reportPreviewHtml(d){
   var t=d.totals,logo=reportLogoSrc();
   var rows=d.expenses.map(function(e){
-    return '<tr><td>'+esc(e.category)+'</td>'+
-      '<td class="num">'+inr(e.amount)+'</td></tr>';
+    return '<tr><td>'+esc(e.category)+'</td><td>'+esc(e.description||"—")+'</td>'+
+      '<td class="num">'+(e.cash?inr(e.cash):"—")+'</td><td class="num">'+(e.bank?inr(e.bank):"—")+'</td></tr>';
   }).join("");
   var partnerRows=(d.partners||[]).map(function(p){
     return '<tr><td>'+esc(p.name)+'</td><td class="num">'+p.share+'%</td><td class="num">'+inr(p.amount)+'</td></tr>';
@@ -2346,9 +2357,9 @@ function reportPreviewHtml(d){
       '</div>'+
       reportCalendarHtml(d)+
       partnerSection+
-      '<section class="rp-card"><h3>Expenses</h3><div class="sub">Grouped by category'+((t.feeAuto>0)?' (incl. calculated working fee)':'')+'</div>'+
-        (d.expenses.length?'<div class="rp-tablewrap"><table class="rp-table" style="min-width:0"><thead><tr><th>Category</th><th class="num">Amount (₹)</th></tr></thead><tbody>'+rows+'</tbody>'+
-          '<tfoot><tr><td>TOTAL (EXPENSES + WORKING FEE)</td><td class="num">'+inr(t.cashExp+t.bankExp)+'</td></tr></tfoot></table></div>'
+      '<section class="rp-card"><h3>Expenses</h3><div class="sub">Category · Description · Cash · Bank'+((t.feeAuto>0)?' (incl. calculated working fee)':'')+'</div>'+
+        (d.expenses.length?'<div class="rp-tablewrap"><table class="rp-table" style="min-width:0"><thead><tr><th>Category</th><th>Description</th><th class="num">Cash (₹)</th><th class="num">Bank (₹)</th></tr></thead><tbody>'+rows+'</tbody>'+
+          '<tfoot><tr><td>TOTAL (EXPENSES + WORKING FEE)</td><td>Overall '+inr(t.cashExp+t.bankExp)+'</td><td class="num">'+inr(t.cashExp)+'</td><td class="num">'+inr(t.bankExp)+'</td></tr></tfoot></table></div>'
           :'<div class="rp-empty">No expenses recorded in this period.</div>')+
       '</section>'+
     '</div><footer class="rp-foot"><span class="tag">Every match. Every rupee. <span>Tracked.</span></span><span>CHAMPIONS ARENA · TURF LEDGER</span><span>Gurunagar, Nellikatta</span></footer></article>';
@@ -2719,11 +2730,13 @@ function corporatePdfBlob(d,logoBase64){
     rect(0,PH-72,PW,72,"#0a100d");rect(0,PH-75,PW,3,"#d9a94a");
     if(logoBase64||typeof document!=="undefined")ops.push("q 42 0 0 42 "+M+" "+(PH-58)+" cm /Logo Do Q");
     text("Expenses",92,PH-34,20,"#ffffff",true,"left",330);
-    text(d.periodText+" | Grouped by category"+((t.feeAuto>0)?" (incl. calculated working fee)":""),92,PH-53,9,"#d7e5da",false,"left",430);
+    text(d.periodText+" | Category - Description - Cash - Bank"+((t.feeAuto>0)?" (incl. calculated working fee)":""),92,PH-53,9,"#d7e5da",false,"left",430);
     var y=PH-104;
     rect(M,y-7,CW,24,"#17211b");
     text("CATEGORY",M+10,y,8,"#ffffff",true);
-    text("AMOUNT",PW-M-10,y,8,"#ffffff",true,"right",90);
+    text("DESCRIPTION",M+150,y,8,"#ffffff",true);
+    text("CASH",PW-M-110,y,8,"#ffffff",true,"right",80);
+    text("BANK",PW-M-10,y,8,"#ffffff",true,"right",80);
     y-=30;
     if(!chunk.length){
       text("No expenses recorded in this period.",PW/2,y-30,12,"#68766b",true,"center");
@@ -2731,14 +2744,18 @@ function corporatePdfBlob(d,logoBase64){
     chunk.forEach(function(e,i){
       if(i%2===0)rect(M,y-6,CW,23,"#f7f8f5");
       line(M,y-7,PW-M,y-7,"#e7ebe6",0.5);
-      text(e.category,M+10,y,8.5,"#17211b",true,"left",CW-120);
-      text(pdfMoney(e.amount),PW-M-10,y,8.5,"#17211b",true,"right",90);
+      text(e.category,M+10,y,8.5,"#17211b",true,"left",135);
+      text(e.description||"-",M+150,y,8.5,"#46554a",false,"left",CW-360);
+      text(e.cash?pdfMoney(e.cash):"-",PW-M-110,y,8.5,"#17211b",true,"right",80);
+      text(e.bank?pdfMoney(e.bank):"-",PW-M-10,y,8.5,"#17211b",true,"right",80);
       y-=23;
     });
     if(pageIdx===chunks.length-1){
       rect(M,y-8,CW,26,"#f1ead6");line(M,y+18,PW-M,y+18,"#d9a94a",1.6);
-      text("TOTAL (EXPENSES + WORKING FEE)",M+10,y,9.5,"#17211b",true,"left",300);
-      text(pdfMoney(t.cashExp+t.bankExp),PW-M-10,y,9.5,"#17211b",true,"right",90);
+      text("TOTAL (EXPENSES + WORKING FEE)",M+10,y,9,"#17211b",true,"left",220);
+      text("Overall "+pdfMoney(t.cashExp+t.bankExp),M+235,y,9,"#46554a",true,"left",130);
+      text(pdfMoney(t.cashExp),PW-M-110,y,9.5,"#17211b",true,"right",80);
+      text(pdfMoney(t.bankExp),PW-M-10,y,9.5,"#17211b",true,"right",80);
       text("Income "+pdfMoney(t.inc)+"  |  Expenses "+pdfMoney(t.exp)+"  |  Working fee "+pdfMoney(t.fee)+(t.fee?" ("+t.feeFrom+")":"")+"  |  Net profit "+pdfMoney(t.net),
         PW/2,y-34,10,"#17211b",true,"center",CW);
     }
