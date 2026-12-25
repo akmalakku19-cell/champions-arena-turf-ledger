@@ -4576,7 +4576,7 @@ function bkSyncNow(silent){
       bkSyncStatus("⚠️ Overlap rejected — "+(rj.customer||"booking")+" clashes with "+(rj.conflictCustomer||"another booking")+".");
       toast("⚠️ Overlap rejected: slot already booked");
     }else{
-      bkSyncStatus("Bookings synced ✓ "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}));
+      bkSyncStatus("Bookings + attendance ("+((j.attendance||[]).length)+" records) synced ✓ "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}));
       if(!silent)toast("Bookings synced ✓");
     }
     if(bkSyncPending){bkSyncPending=false;bkSyncNow(true);}
