@@ -3708,8 +3708,8 @@ function bkStaffMeta(){
     var c=staffColor(st,list);
     return{name:st.name,salaryType:staffSalaryType(st),color:c.bg,fg:c.fg};
   });
-  if(!meta.some(function(m){return m.name.toLowerCase()==="akmal";}))
-    meta.unshift({name:"Akmal",salaryType:"monthly",color:"#0a9d6e",fg:"#ffffff"});
+  if(!meta.some(function(m){return m.name.toLowerCase()==="akmal"||m.name.toLowerCase()==="ak";}))
+    meta.unshift({name:"AK",salaryType:"monthly",color:"#f59e0b",fg:"#111827"});
   return meta;
 }
 function bkAttendanceRecords(){return ensureAttendanceSync();}
@@ -3764,7 +3764,7 @@ function renderStaffAuthPending(list){
   var pending=staffAuthUsers().filter(function(u){return u.status==="pending";});
   if(!pending.length){box.innerHTML="";return;}
   var names=(list||staffSorted()).map(function(st){return st.name;});
-  if(!names.some(function(n){return n.toLowerCase()==="akmal";}))names.unshift("Akmal");
+  if(!names.some(function(n){return n.toLowerCase()==="akmal"||n.toLowerCase()==="ak";}))names.unshift("AK");
   box.innerHTML='<div class="auth-pending-box"><h4>🔐 Staff signup approvals ('+pending.length+')</h4>'+
     pending.map(function(u){
       var linked=ensureStaff().filter(function(st){return st.username===u.username;})[0];
@@ -4262,7 +4262,7 @@ function bkCleanStaffNames(list){
 function bkStaffNames(){
   var names=bkCleanStaffNames(ensureStaff());
   if(!names.length)names=BK_FALLBACK_STAFF.slice();
-  if(!names.some(function(n){return n.toLowerCase()==="akmal";}))names.unshift("Akmal");
+  if(!names.some(function(n){return n.toLowerCase()==="akmal"||n.toLowerCase()==="ak";}))names.unshift("AK");
   return names;
 }
 function bkStaffAuthLinks(){
