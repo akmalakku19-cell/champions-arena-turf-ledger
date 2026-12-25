@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION:24 -->
+<!-- APP_VERSION:25 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -907,6 +907,18 @@ html[data-mode="light"] #toolBkNotes{color:#d97706}
 #bookingWrap .bk-an-head h3{font-size:14px}
 #bookingWrap .bk-an-filter{min-height:32px}
 @media(max-width:380px){#bookingWrap .bk-chip{min-height:52px}#bookingWrap .bk-chip .h{font-size:12px}}
+/* Approved pill slot design: 3-column dot + time only */
+#bookingWrap .bk-slotgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px}
+#bookingWrap .bk-chip{height:58px;min-height:58px;border-radius:99px;padding:0;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:750;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#bookingWrap .bk-chip:before{display:none}
+#bookingWrap .bk-chip .h{display:inline;font-size:15px;font-weight:750;color:inherit;text-shadow:none;white-space:nowrap}
+#bookingWrap .bk-chip .dot{display:block;width:8px;height:8px;flex:none;border-radius:50%;margin:0;box-shadow:none}
+#bookingWrap .bk-chip .dot:before,#bookingWrap .bk-chip .dot:after{display:none}
+#bookingWrap .bk-chip.free{background:#121a16;border:1px solid #24342b;color:#fff}
+#bookingWrap .bk-chip.free .dot{background:#4ade80}
+#bookingWrap .bk-chip.booked{background:#211314;border:1px solid #4b252a;color:#fecaca}
+#bookingWrap .bk-chip.booked .dot{background:#f87171}
+@media(max-width:380px){#bookingWrap .bk-slotgrid{gap:8px;padding:10px}#bookingWrap .bk-chip .h{font-size:14px}}
 /* Attendance full-cell override (late, wins over pill/strip rules):
    colour paints the button itself edge to edge; names are plain text. */
 .staff-cal .staff-day.has-att{padding:0!important;border:0!important;overflow:hidden!important}
@@ -4700,10 +4712,10 @@ function bkRenderTable(date,all){
   for(var h=0;h<24;h++){
     var hit=hitAt(h);
     if(hit){
-      html+='<div class="bk-chip booked" title="'+esc(hit.customer)+' · '+esc(hit.sport)+'"><span class="h">'+bkHourLabel(h)+'</span><span class="dot"></span><span class="s">BOOKED</span></div>';
+      html+='<div class="bk-chip booked" title="'+esc(hit.customer)+' · '+esc(hit.sport)+'"><span class="dot"></span><span class="h">'+bkHourLabel(h)+'</span></div>';
     }else{
       var start=String(h).padStart(2,"0")+":00";
-      html+='<button type="button" class="bk-chip free" data-bk-slot="'+start+'" aria-label="Book '+bkHourLabel(h)+'"><span class="h">'+bkHourLabel(h)+'</span><span class="dot"></span><span class="s">FREE</span></button>';
+      html+='<button type="button" class="bk-chip free" data-bk-slot="'+start+'" aria-label="Book '+bkHourLabel(h)+'"><span class="dot"></span><span class="h">'+bkHourLabel(h)+'</span></button>';
     }
   }
   html+='</div>';
@@ -5474,7 +5486,7 @@ $("billDue").value=todayStr();
 applyAccent();buildPad();resetPeriodDefaults();renderAll();
 lockApp();
 if(!state.settings.pinHash||hubSessionUnlocked())showBismillahSplash();
-(function(){try{var cur=24;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
+(function(){try{var cur=25;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
