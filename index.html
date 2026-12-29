@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION:27 -->
+<!-- APP_VERSION:28 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -3164,7 +3164,7 @@ function importBackup(file){
       var s=JSON.parse(reader.result);
       if(!s||!Array.isArray(s.entries))throw new Error("bad");
       confirmBox("Import this backup?","It replaces everything currently in the app ("+s.entries.length+" entries in the backup).",function(){
-        state=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),s);normalizeStaffData(state);normalizeExtraData(state);save();applyAccent();renderAll();toast("Backup imported ✓");});
+        state=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),s);normalizeStaffData(state);normalizeExtraData(state);bkMergeAttendance([],[]);bkSyncSnapshot=null;bkSyncKnownHash="";bkSyncLastFullAt=0;save();applyAccent();renderAll();toast("Backup imported ✓");bkSyncNow(true,true);});
     }catch(e){toast("That file is not a valid backup");}
   };
   reader.readAsText(file);
@@ -3723,6 +3723,12 @@ function bkMergeAttendance(remote,rejected){
     }
   });
   state.attendanceSync=Object.keys(map).map(function(k){return map[k];});
+  /* Reconcile: a record can sit in attendanceSync while staff.attendance
+     (the calendar/salary source) is missing it — e.g. after a Drive
+     restore or a tie-timestamp merge that never called apply. Without
+     this, Jalal's marks stay invisible in the ledger forever even
+     though sync says synced. Map is the sync truth; apply every record. */
+  Object.keys(map).forEach(function(k){if(staffApplyAttRecord(map[k]))changed=true;});
   return changed;
 }
 function bkStaffMeta(){
@@ -3736,16 +3742,27 @@ function bkStaffMeta(){
 }
 function bkAttendanceRecords(){return ensureAttendanceSync();}
 function staffTouchAttendanceSync(st){
-  /* Salary type changed: re-emit this staff's records with fresh
-     timestamps and values normalised to the new type. */
+  /* Salary type changed: normalise this staff's record values to the
+     new type. Keep the original updatedAt unless normalisation really
+     changes the value — bumping every record to "now" on any staff
+     edit (phone/username included) made owner copies beat a staff
+     member's own newer marks, so their attendance silently never
+     reached the ledger. Value comes from the record itself, never
+     from a possibly-missing staff.attendance entry (that turned
+     present marks into fresh tombstones). */
   if(!st)return;
-  var map=staffAttRecordMap(),now=Date.now();
+  var map=staffAttRecordMap(),now=Date.now(),type=staffSalaryType(st);
   Object.keys(map).forEach(function(k){
     var r=map[k];
     if(!staffNameMatches(r.staffName,st.name))return;
-    var v=Number(st.attendance[r.date])||0;
-    map[k]={staffName:st.name,date:r.date,value:v,salaryType:staffSalaryType(st),
-      updatedAt:Math.max(now,(Number(r.updatedAt)||0)+1),updatedBy:"Akmal"};
+    var v=Number(r.value)||0;
+    if(type==="hourly")v=Math.min(24,Math.round(v*100)/100);
+    else v=(v>=2)?2:(v>0?1:0);
+    var changed=v!==(Number(r.value)||0);
+    map[k]={staffName:st.name,date:r.date,value:v,salaryType:type,
+      updatedAt:changed?Math.max(now,(Number(r.updatedAt)||0)+1):(Number(r.updatedAt)||0),
+      updatedBy:changed?"Akmal":(r.updatedBy||"")};
+    staffApplyAttRecord(map[k]);
   });
   state.attendanceSync=Object.keys(map).map(function(k){return map[k];});
 }
@@ -4166,7 +4183,7 @@ function openStaffRegister(){
   var p=todayStr().split("-");staffCursor={y:+p[0],m:+p[1]};
   staffSelectedId=null;staffHoursDate=null;staffArrangeMode=false;hideStaffForm();
   renderStaff();
-  bkSyncNow(true);
+  bkSyncNow(true,false,true); /* force full reply: heal any attendance drift */
   $("staffWrap").classList.add("on");
   var tb=$("toolStaff");if(tb)tb.classList.add("on");
 }
@@ -4215,11 +4232,11 @@ $("staffSaveBtn").onclick=function(){
   if(staffEditingId){
     var cur=staffById(staffEditingId);
     if(cur){
-      var oldName=cur.name,oldUsername=cur.username;
+      var oldName=cur.name,oldUsername=cur.username,oldSalaryType=staffSalaryType(cur);
       cur.name=name;cur.phone=phone;cur.role=role;cur.username=username;cur.salaryType=salaryType;cur.monthlySalary=monthlySalary;cur.dailySalary=dailySalary;cur.hourlyRate=hourlyRate;staffSelectedId=cur.id;
       if(oldName!==name)staffRenameReferences(cur,oldName,name,oldUsername);
       normalizeStaffData(state);
-      staffTouchAttendanceSync(cur);
+      if(oldSalaryType!==salaryType)staffTouchAttendanceSync(cur);
     }
     toast(oldName&&oldName!==name?("Name updated: "+oldName+" → "+name+" ✓"):"Staff updated ✓");
   }else{
@@ -4584,7 +4601,7 @@ function bkRenderBookingNotes(){
    keepalive (64KB browser cap broke large payloads), 25s timeout
    with automatic retry on BUSY/network/timeout. Idempotent merge,
    so retries never duplicate. */
-var bkSyncSnapshot=null,bkSyncKnownHash="",bkSyncLastFullAt=0,bkSyncRetryTimer=null,bkSyncPendingFull=false;
+var bkSyncSnapshot=null,bkSyncKnownHash="",bkSyncLastFullAt=0,bkSyncRetryTimer=null,bkSyncPendingFull=false,bkSyncPendingResp=false;
 function bkStableJson(v){
   if(!v||typeof v!=="object")return JSON.stringify(v);
   if(Array.isArray(v))return "["+v.map(bkStableJson).join(",")+"]";
@@ -4618,10 +4635,10 @@ function bkSyncFetch(url,payload,attempt){
     throw new Error(e&&e.name==="AbortError"?"timed out":((e&&e.message)||"network error"));
   });
 }
-function bkSyncNow(silent,forceFull){
+function bkSyncNow(silent,forceFull,forceResp){
   var url=bkEndpoint();
   if(!url){bkSyncStatus("Booking sync not set up yet — bookings are saved on this phone + in your Drive backup. Add the sync link in Settings → Staff booking sync.");if(!silent)toast("Add booking sync link in Settings first");return Promise.resolve(false);}
-  if(bkSyncBusy){bkSyncPending=true;if(forceFull)bkSyncPendingFull=true;return Promise.resolve(false);}
+  if(bkSyncBusy){bkSyncPending=true;if(forceFull)bkSyncPendingFull=true;if(forceResp)bkSyncPendingResp=true;return Promise.resolve(false);}
   var full=!!forceFull||!bkSyncSnapshot||(Date.now()-bkSyncLastFullAt>10*60*1000);
   var bkKey=function(b){return String(b.id);};
   var ntKey=function(n){return String(n.id);};
@@ -4634,7 +4651,13 @@ function bkSyncNow(silent,forceFull){
     staffNames:bkStaffNames(),staffMeta:bkStaffMeta(),
     attendance:full?allAtt:bkDeltaOf(allAtt,bkSyncSnapshot&&bkSyncSnapshot.a,atKey),
     staffAuthLinks:bkStaffAuthLinks(),staffUpdatedAt:Date.now()};
-  if(bkSyncKnownHash)payload.knownHash=bkSyncKnownHash;
+  /* Omit knownHash on a full send, when attendance is being sent, or
+     when a full reply is forced. The server's slim "unchanged" reply
+     assumes this phone already matches the server; if local attendance
+     drifted (Drive restore, import, a mark that lost to a newer owner
+     record) that shortcut hid the server copy forever — staff marks
+     showed on the staff phone but never in this ledger. */
+  if(bkSyncKnownHash&&!full&&!forceResp&&!(payload.attendance&&payload.attendance.length))payload.knownHash=bkSyncKnownHash;
   bkSyncBusy=true;bkSyncStatus("Syncing bookings…");
   return bkSyncFetch(url,payload,0)
   .then(function(j){
@@ -4649,7 +4672,7 @@ function bkSyncNow(silent,forceFull){
       if((j.rejectedAttendance||[]).length)rChanged=bkMergeAttendance([],j.rejectedAttendance)||rChanged;
       if(rChanged){bkApplyingRemote=true;save();bkApplyingRemote=false;renderBookings();}
       bkSyncStatus("Bookings + attendance synced ✓ "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}));
-      if(bkSyncPending){var pf=bkSyncPendingFull;bkSyncPending=false;bkSyncPendingFull=false;bkSyncNow(true,pf);}
+      if(bkSyncPending){var pf=bkSyncPendingFull,pr=bkSyncPendingResp;bkSyncPending=false;bkSyncPendingFull=false;bkSyncPendingResp=false;bkSyncNow(true,pf,pr);}
       return true;
     }
     var authChanged=Array.isArray(j.authUsers)&&JSON.stringify(j.authUsers)!==JSON.stringify(state.authUsers||[]);
@@ -4674,7 +4697,7 @@ function bkSyncNow(silent,forceFull){
       bkSyncStatus("Bookings + attendance ("+((j.attendance||[]).length)+" records) synced ✓ "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}));
       if(!silent)toast("Bookings synced ✓");
     }
-    if(bkSyncPending){var pf2=bkSyncPendingFull;bkSyncPending=false;bkSyncPendingFull=false;bkSyncNow(true,pf2);}
+    if(bkSyncPending){var pf2=bkSyncPendingFull,pr2=bkSyncPendingResp;bkSyncPending=false;bkSyncPendingFull=false;bkSyncPendingResp=false;bkSyncNow(true,pf2,pr2);}
     return true;
   }).catch(function(e){
     bkSyncBusy=false;
@@ -4682,7 +4705,7 @@ function bkSyncNow(silent,forceFull){
     if(!silent)toast("Booking sync failed — saved on phone, will retry");
     clearTimeout(bkSyncRetryTimer);
     bkSyncRetryTimer=setTimeout(function(){bkSyncNow(true);},15000);
-    bkSyncPending=false;bkSyncPendingFull=false;
+    bkSyncPending=false;bkSyncPendingFull=false;bkSyncPendingResp=false;
     return false;
   });
 }
@@ -5469,8 +5492,13 @@ async function driveConnectFlow(){
       var localEmpty=!state.entries||state.entries.length===0;
       if(remote&&remote.state&&(localEmpty||remoteAt>localAt)){
         var apply=function(){state=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),remote.state);normalizeStaffData(state);normalizeExtraData(state);
+          /* Drive copy may predate staff attendance marks: forget the
+             sync snapshot/hash so the next sync pulls the full server
+             copy and attendance reconciles instead of staying missing. */
+          bkMergeAttendance([],[]);bkSyncSnapshot=null;bkSyncKnownHash="";bkSyncLastFullAt=0;
           localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(KEY+".updatedAt",String(remoteAt));
-          applyAccent();renderAll();driveStatus("Loaded your ledger from Google Drive ✓");toast("Ledger loaded from Drive ✓");};
+          applyAccent();renderAll();if($("staffWrap")&&$("staffWrap").classList.contains("on"))renderStaff();
+          driveStatus("Loaded your ledger from Google Drive ✓");toast("Ledger loaded from Drive ✓");bkSyncNow(true,true);};
         if(localEmpty)apply();
         else confirmBox("Newer copy in Drive","Google Drive has a newer copy of your ledger. Load it and replace what's on this device?",apply);
         return;
@@ -5494,7 +5522,7 @@ $("billDue").value=todayStr();
 applyAccent();buildPad();resetPeriodDefaults();renderAll();
 lockApp();
 if(!state.settings.pinHash||hubSessionUnlocked())showBismillahSplash();
-(function(){try{var cur=27;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store",headers:{Range:"bytes=0-300"}}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
+(function(){try{var cur=28;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store",headers:{Range:"bytes=0-300"}}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
 </script>
 <script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body>
