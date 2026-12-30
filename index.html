@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION:28 -->
+<!-- APP_VERSION:29 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -15,7 +15,6 @@
 <link rel="icon" href="turf-logo.jpg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0b1220">
 <title>Champions Arena — Turf Ledger</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -974,6 +973,17 @@ html[data-mode="light"] #bookingWrap .bk-wa{color:#128c4a}
 .staff-cal .staff-day.has-att{border:1px solid rgba(255,255,255,.14)!important;border-radius:11px!important}
 .staff-cal .staff-day.has-att .att-names{border-radius:10px!important;overflow:hidden!important}
 @media(max-width:380px){.staff-cal .staff-day{min-height:52px;border-radius:10px}}
+.bk-notif-wrap{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
+.bk-notif-wrap.on{display:flex}
+.bk-notif-sheet{width:min(520px,100%);max-height:88dvh;overflow:auto;background:var(--card,#101613);color:var(--ink,#f5efdc);border-radius:22px 22px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 18px)}
+.bk-notif-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bk-notif-head h2{font-size:18px;margin:0}
+.bk-sync-pill{display:inline-block;margin:10px 0 4px;padding:5px 12px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(52,211,153,.16);color:#34d399;border:1px solid rgba(52,211,153,.45)}
+.bk-notif{padding:11px 12px;border-radius:14px;margin-top:8px;background:rgba(127,127,127,.10);border-left:4px solid transparent}
+.bk-notif.unread{border-left-color:#e0524d;background:rgba(224,82,77,.10)}
+.bk-notif b{display:block;font-size:14px}
+.bk-notif span{display:block;font-size:13px;opacity:.85;margin-top:2px}
+.bk-notif small{display:block;font-size:11px;opacity:.6;margin-top:3px}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -1328,6 +1338,14 @@ html[data-mode="light"] #bookingWrap .bk-wa{color:#128c4a}
   </div>
   <div class="notes-summary" id="notesSummary"></div>
   <div class="notes-list" id="notesList"></div>
+</div></div>
+
+<div class="bk-notif-wrap" id="bkNotifWrap" role="dialog" aria-modal="true" aria-label="Notifications"><div class="bk-notif-sheet">
+  <div class="bk-notif-head"><h2>🔔 Notifications</h2><button class="x" id="bkNotifClose" aria-label="Close notifications">✕</button></div>
+  <span class="bk-sync-pill" id="bkNotifSyncPill">Synced ✓</span>
+  <div id="bkNotifList"></div>
+  <div class="addrow" style="margin-top:14px"><button class="btn ghost" id="bkNotifNotesBtn">Staff notes ›</button></div>
+  <p class="hint">Attendance update / new booking varumbol ivide kanikkum. App closed aanel push varilla — open cheyyumbol badge kanikkum.</p>
 </div></div>
 
 <!-- BOOKINGS (OWNER) -->
@@ -3700,6 +3718,62 @@ function staffApplyAttRecord(r){
   if(r.value>0)st.attendance[r.date]=r.value;else delete st.attendance[r.date];
   return cur!==r.value;
 }
+
+/* ---------- Notifications (attendance + bookings, in-app bell) ----------
+   Local only: generated when a sync merge brings a record this phone
+   did not have, or a changed one. Own marks/bookings echoed back by
+   the server match local copies, so they never notify. Closed-app
+   push is not possible for a web app — bell + badge on open/poll. */
+var BK_NOTIF_KEY="championsArenaNotifs.v1",bkNotifEvents=[];
+function bkNotifs(){try{var a=JSON.parse(localStorage.getItem(BK_NOTIF_KEY));if(Array.isArray(a))return a;}catch(e){}return[];}
+function bkSaveNotifs(a){try{localStorage.setItem(BK_NOTIF_KEY,JSON.stringify(a.slice(0,50)));}catch(e){}}
+function bkNotifUnread(){return bkNotifs().filter(function(n){return !n.read;}).length;}
+function bkTime12(hm){var p=String(hm||"").split(":");var h=+p[0]||0,m=p[1]||"00";var ap=h>=12?"PM":"AM";h=h%12||12;return h+":"+m+" "+ap;}
+function bkPushNotif(title,body,key){
+  var list=bkNotifs();
+  if(list.some(function(n){return n.key===key;}))return;
+  list.unshift({id:uid(),key:key,title:title,body:body,at:Date.now(),read:false});
+  bkSaveNotifs(list);
+}
+function bkFlushNotifs(){
+  var ev=bkNotifEvents;bkNotifEvents=[];
+  if(!ev.length){bkRenderNotesBadge();return;}
+  var att=ev.filter(function(e){return e.kind==="att";}),bk=ev.filter(function(e){return e.kind==="bk";});
+  var byStaff={};att.forEach(function(e){(byStaff[e.name]=byStaff[e.name]||[]).push(e);});
+  Object.keys(byStaff).forEach(function(name){
+    var list=byStaff[name];
+    if(list.length>3){
+      var days=list.filter(function(e){return e.value>0;}).length;
+      bkPushNotif("Attendance updated",name+" • "+list.length+" days updated"+(days?" • "+days+" present":""),
+        "attgroup|"+name+"|"+list.map(function(e){return e.date+":"+e.value+":"+e.updatedAt;}).join(","));
+    }else list.forEach(function(e){
+      bkPushNotif(e.value>0?"Attendance updated":"Attendance removed",
+        name+" • "+fmtDate(e.date)+" • "+(e.value>=2?"★ double day":e.value===1?"Present":e.value>0?e.value+" hrs":"Removed"),
+        "att|"+name.toLowerCase()+"|"+e.date+"|"+e.value+"|"+e.updatedAt);
+    });
+  });
+  bk.slice(0,5).forEach(function(e){
+    bkPushNotif(e.title,e.body,e.key);
+  });
+  if(bk.length>5)bkPushNotif("New bookings",bk.length+" booking updates — open Bookings to see","bkgroup|"+bk.map(function(e){return e.key;}).join(","));
+  bkRenderNotesBadge();
+  var first=bkNotifs()[0];
+  if(first&&!first.read)toast("🔔 "+first.title+" — "+first.body);
+}
+function bkRenderNotifs(){
+  var el=$("bkNotifList");if(!el)return;
+  var list=bkNotifs();
+  el.innerHTML=list.length?list.map(function(n){
+    return '<div class="bk-notif'+(n.read?"":" unread")+'"><b>'+esc(n.title)+'</b><span>'+esc(n.body)+'</span><small>'+new Date(n.at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})+'</small></div>';
+  }).join(""):'<div class="staff-empty">No notifications yet.<br>Attendance updates and new bookings will show here.</div>';
+}
+function bkOpenNotifs(){
+  bkRenderNotifs();
+  $("bkNotifWrap").classList.add("on");
+  var list=bkNotifs();list.forEach(function(n){n.read=true;});bkSaveNotifs(list);bkRenderNotesBadge();
+}
+function bkCloseNotifs(){$("bkNotifWrap").classList.remove("on");}
+
 function bkMergeAttendance(remote,rejected){
   var map=staffAttRecordMap(),changed=false,rejectedKeys={};
   (Array.isArray(rejected)?rejected:[]).forEach(function(rj){
@@ -3718,6 +3792,9 @@ function bkMergeAttendance(remote,rejected){
     var k=staffAttKey(c.staffName,c.date);
     if(rejectedKeys[k]&&!rejectedKeys[k].serverRecord)return;
     if(staffAttWins(c,map[k])){
+      var prevAtt=map[k];
+      if(!prevAtt||prevAtt.value!==c.value)
+        bkNotifEvents.push({kind:"att",name:c.staffName,date:c.date,value:c.value,updatedAt:c.updatedAt});
       map[k]=c;
       if(staffApplyAttRecord(c))changed=true;
     }
@@ -4446,7 +4523,14 @@ function bkMerge(remote,rejected){
     var c=bkClean(r);if(!c||!c.customer)return;
     remoteIds[c.id]=1;
     var cur=map[c.id];
-    if(rejectedIds[c.id]||bkWins(c,cur)){if(cur&&cur.createdAt&&(!c.createdAt||cur.createdAt<c.createdAt))c.createdAt=cur.createdAt;map[c.id]=c;changed=true;}
+    if(rejectedIds[c.id]||bkWins(c,cur)){
+      if(!rejectedIds[c.id]&&!c.deleted&&(!cur||cur.status!==c.status||cur.date!==c.date||cur.start!==c.start||cur.end!==c.end||cur.customer!==c.customer)){
+        bkNotifEvents.push({kind:"bk",
+          title:!cur?(c.status==="cancelled"?"Booking cancelled":"New booking added"):(c.status==="cancelled"?"Booking cancelled":"Booking updated"),
+          body:fmtDate(c.date)+" • "+bkTime12(c.start)+"–"+bkTime12(c.end)+" • "+c.customer+(c.bookedBy?" • by "+c.bookedBy:""),
+          key:"bk|"+c.id+"|"+c.updatedAt+"|"+c.status});
+      }
+      if(cur&&cur.createdAt&&(!c.createdAt||cur.createdAt<c.createdAt))c.createdAt=cur.createdAt;map[c.id]=c;changed=true;}
   });
   Object.keys(rejectedIds).forEach(function(id){
     if(!remoteIds[id]&&map[id]){delete map[id];changed=true;}
@@ -4458,7 +4542,8 @@ function bkMerge(remote,rejected){
 }
 function bkEndpoint(){return (((state.settings&&state.settings.bookingSyncUrl)||"").trim())||BK_DEFAULT_SYNC_URL;}
 function bkSyncKey(){return (((state.settings&&state.settings.bookingSyncKey)||"").trim())||BK_DEFAULT_SYNC_KEY;}
-function bkSyncStatus(msg){var el=$("bkSyncStatus");if(el)el.textContent=msg;var s=$("bookingSyncStatus");if(s)s.textContent=msg;}
+function bkSyncStatus(msg){var el=$("bkSyncStatus");if(el)el.textContent=msg;var s=$("bookingSyncStatus");if(s)s.textContent=msg;
+  var pill=$("bkNotifSyncPill");if(pill){pill.textContent=/^Syncing/.test(msg)?"Syncing…":/synced ✓/.test(msg)?"Synced ✓ "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}):/failed/.test(msg)?"Sync failed — retrying":"Synced ✓";}}
 
 /* ---------- Booking Analyst + staff Notes ---------- */
 function bkCleanNote(x){
@@ -4499,7 +4584,7 @@ function bkMergeNotes(remote){
 }
 function bkPendingNotes(){return ensureBookingNotes().filter(function(n){return !n.deleted&&!n.done;}).length;}
 function bkRenderNotesBadge(){
-  var p=0;try{p=bkPendingNotes();}catch(e){}
+  var p=0;try{p=bkPendingNotes()+bkNotifUnread();}catch(e){}
   ["bkNotesBadge","bkNotesBadge2","bkNotesNavBadge"].forEach(function(id){
     var el=$(id);if(!el)return;el.hidden=!p;el.textContent=p>99?"99+":String(p);
   });
@@ -4658,7 +4743,7 @@ function bkSyncNow(silent,forceFull,forceResp){
      record) that shortcut hid the server copy forever — staff marks
      showed on the staff phone but never in this ledger. */
   if(bkSyncKnownHash&&!full&&!forceResp&&!(payload.attendance&&payload.attendance.length))payload.knownHash=bkSyncKnownHash;
-  bkSyncBusy=true;bkSyncStatus("Syncing bookings…");
+  bkNotifEvents=[];bkSyncBusy=true;bkSyncStatus("Syncing bookings…");
   return bkSyncFetch(url,payload,0)
   .then(function(j){
     bkSyncBusy=false;
@@ -4670,7 +4755,7 @@ function bkSyncNow(silent,forceFull,forceResp){
       var rChanged=false;
       if((j.rejectedBookings||[]).length)rChanged=bkMerge([],j.rejectedBookings)||rChanged;
       if((j.rejectedAttendance||[]).length)rChanged=bkMergeAttendance([],j.rejectedAttendance)||rChanged;
-      if(rChanged){bkApplyingRemote=true;save();bkApplyingRemote=false;renderBookings();}
+      if(rChanged){bkApplyingRemote=true;save();bkApplyingRemote=false;renderBookings();} bkFlushNotifs();
       bkSyncStatus("Bookings + attendance synced ✓ "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}));
       if(bkSyncPending){var pf=bkSyncPendingFull,pr=bkSyncPendingResp;bkSyncPending=false;bkSyncPendingFull=false;bkSyncPendingResp=false;bkSyncNow(true,pf,pr);}
       return true;
@@ -4687,7 +4772,7 @@ function bkSyncNow(silent,forceFull,forceResp){
       bkSyncStatus("⚠️ Attendance not accepted — "+(ra.message||"already 2 staff present that day."));
       toast("⚠️ "+(ra.message||"Attendance not accepted — already 2 staff present that day"));
     }
-    bkRenderNotesBadge();
+    bkFlushNotifs();
     if(authChanged&&typeof renderStaff==="function"&&$("staffWrap")&&$("staffWrap").classList.contains("on")&&document.activeElement&&document.activeElement.id!=="staffAuthTempPw"&&document.activeElement.id!=="staffAuthUsername")renderStaff();
     if(Array.isArray(j.rejectedBookings)&&j.rejectedBookings.length){
       var rj=j.rejectedBookings[0];
@@ -4968,8 +5053,11 @@ function closeBookings(){
   var tb=$("toolBooking");if(tb)tb.classList.remove("on");
 }
 $("toolBooking").onclick=function(){openBookings();};
-$("toolBkNotes").onclick=function(){openBookings("notes");};
-$("bkBellBtn").onclick=function(){bkSetTab("notes");bkRenderBookingNotes();};
+$("toolBkNotes").onclick=function(){bkOpenNotifs();bkSyncNow(true);};
+$("bkNotifClose").onclick=bkCloseNotifs;
+$("bkNotifWrap").addEventListener("click",function(e){if(e.target===this)bkCloseNotifs();});
+$("bkNotifNotesBtn").onclick=function(){bkCloseNotifs();openBookings("notes");};
+$("bkBellBtn").onclick=function(){bkOpenNotifs();};
 $("bookingClose").onclick=closeBookings;
 $("bookingWrap").addEventListener("click",function(e){if(e.target===this)closeBookings();});
 $("bkNavDash").onclick=function(){bkSetTab("dash");};
@@ -5038,6 +5126,7 @@ if($("bookingSyncSaveBtn"))$("bookingSyncSaveBtn").onclick=function(){
   bkSyncNow(false);
 };
 bkRenderSettings();
+bkRenderNotesBadge();
 setTimeout(function(){if(bkEndpoint())bkSyncNow(true);},1800);
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&bkEndpoint())bkSyncNow(true);});
 setInterval(function(){if(!document.hidden&&bkEndpoint())bkSyncNow(true);},30000); /* poll for staff notes bell badge too */
@@ -5522,8 +5611,8 @@ $("billDue").value=todayStr();
 applyAccent();buildPad();resetPeriodDefaults();renderAll();
 lockApp();
 if(!state.settings.pinHash||hubSessionUnlocked())showBismillahSplash();
-(function(){try{var cur=28;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store",headers:{Range:"bytes=0-300"}}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
+(function(){try{var cur=29;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store",headers:{Range:"bytes=0-300"}}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
 </script>
-<script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
+<script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=29").catch(function(){})})}</script>
 </body>
 </html>
