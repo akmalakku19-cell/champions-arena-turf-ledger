@@ -1,5 +1,5 @@
-/* Turf Ledger cache-first shell v33 AM/PM side column time picker (Gold Halo Plus kept). Sync/API POST + cross-origin untouched. Data in localStorage/Drive. */
-var CACHE="turf-v33";
+/* Turf Ledger cache-first shell v34 ledger month sync (calendar/compare/report follow top period) (Gold Halo Plus kept). Sync/API POST + cross-origin untouched. Data in localStorage/Drive. */
+var CACHE="turf-v34";
 var CORE=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./apple-touch-icon.png","./turf-logo.jpg","./hero-1.jpg","./hero-2.jpg"];
 self.addEventListener("install",function(e){e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(CORE)}).then(function(){return self.skipWaiting()}))});
 self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf("turf-")===0&&k!==CACHE}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
