@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION:35 -->
+<!-- APP_VERSION:36 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -4796,10 +4796,12 @@ function bkRenderNotesBadge(){
   });
 }
 function bkCustKey(b){
-  var d=String(b.phone||"").replace(/\D/g,"");
-  if(d.length>10)d=d.slice(-10);
-  if(d.length>=7)return "p:"+d;
-  return "n:"+String(b.customer||"").trim().toLowerCase().replace(/\s+/g," ");
+  /* Analyst identity is the phone number ONLY (Abdul, 2 Jan 2027):
+     same name (eg "Kids") with different numbers = different customers,
+     never merged. Same number with a different name spelling = one
+     customer. No valid 10-digit number = not grouped at all. */
+  var d=bkPhone10(b&&b.phone);
+  return d?"p:"+d:"";
 }
 function bkDateDiffDays(fromDs,toDs){
   var a=fromDs.split("-"),b=toDs.split("-");
@@ -4814,7 +4816,7 @@ function bkAnalystCustomers(list,filter,today){
   (list||[]).forEach(function(b){
     if(!b||b.deleted||b.status==="cancelled")return;
     if(prefix&&b.date.indexOf(prefix)!==0)return;
-    var k=bkCustKey(b);
+    var k=bkCustKey(b);if(!k)return; /* no valid number: never grouped by name */
     if(!map[k])map[k]={key:k,name:b.customer,phone:b.phone||"",hours:0,count:0,lastDate:b.date,sport:b.sport};
     var c=map[k];c.hours+=Number(b.hours)||bkHours(b);c.count++;
     if(b.date>=c.lastDate){c.lastDate=b.date;c.name=b.customer;if(b.phone)c.phone=b.phone;c.sport=b.sport;}
@@ -4828,7 +4830,7 @@ function bkInactiveCustomers(list,today){
   var map={};
   (list||[]).forEach(function(b){
     if(!b||b.deleted||b.status==="cancelled")return;
-    var k=bkCustKey(b);
+    var k=bkCustKey(b);if(!k)return; /* no valid number: never grouped by name */
     if(!map[k])map[k]={key:k,name:b.customer,phone:b.phone||"",hours:0,count:0,lastDate:"",future:false,sport:b.sport};
     var c=map[k];
     if(b.date>=today)c.future=true;
@@ -5281,7 +5283,7 @@ $("bkNoteAddBtn").onclick=function(){
 $("bkFormCancel").onclick=function(){hideBkForm();bkSetTab(bkPrevTab||"dash");};
 $("bkDate").onchange=function(){renderBookings();};
 
-bkInitTimeSelects("bkStart","bkEnd",bkUpdateHint,"Turf v35",true);
+bkInitTimeSelects("bkStart","bkEnd",bkUpdateHint,"Turf v36",true);
 $("bkSyncBtn").onclick=function(){bkSyncNow(false,true);};
 $("bkSaveBtn").onclick=function(){
   var customer=$("bkCustomer").value.trim();
@@ -5817,8 +5819,8 @@ $("billDue").value=todayStr();
 applyAccent();buildPad();resetPeriodDefaults();renderAll();
 lockApp();
 if(!state.settings.pinHash||hubSessionUnlocked())showBismillahSplash();
-(function(){try{var cur=35;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store",headers:{Range:"bytes=0-300"}}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
+(function(){try{var cur=36;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store",headers:{Range:"bytes=0-300"}}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
 </script>
-<script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=35",{updateViaCache:"none"}).catch(function(){})})}</script>
+<script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=36",{updateViaCache:"none"}).catch(function(){})})}</script>
 </body>
 </html>
