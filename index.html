@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION:37 -->
+<!-- APP_VERSION:38 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -5322,7 +5322,7 @@ $("bkNoteAddBtn").onclick=function(){
 $("bkFormCancel").onclick=function(){hideBkForm();bkSetTab(bkPrevTab||"dash");};
 $("bkDate").onchange=function(){renderBookings();};
 
-bkInitTimeSelects("bkStart","bkEnd",bkUpdateHint,"Turf v37",true);
+bkInitTimeSelects("bkStart","bkEnd",bkUpdateHint,"Turf v38",true);
 $("bkSyncBtn").onclick=function(){bkSyncNow(false,true);};
 $("bkSaveBtn").onclick=function(){
   var customer=$("bkCustomer").value.trim();
@@ -5858,8 +5858,8 @@ $("billDue").value=todayStr();
 applyAccent();buildPad();resetPeriodDefaults();renderAll();
 lockApp();
 if(!state.settings.pinHash||hubSessionUnlocked())showBismillahSplash();
-(function(){try{var cur=37;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store",headers:{Range:"bytes=0-300"}}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
+(function(){var cur=38;function check(){try{fetch(location.pathname+"?fresh="+Date.now(),{cache:"no-store",headers:{Range:"bytes=0-300"}}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(!m||+m[1]<=cur)return;var latest=m[1],k="turfReloadedV"+latest,tries=0;try{tries=parseInt(sessionStorage.getItem(k)||"0",10)||0}catch(e){}if(tries>=3)return;try{sessionStorage.setItem(k,String(tries+1))}catch(e){}var go=function(){var u=new URL(location.href);u.searchParams.set("v",latest);u.searchParams.set("fresh",Date.now());location.replace(u.toString())};if(window.caches&&caches.keys){caches.keys().then(function(ks){return Promise.all(ks.filter(function(x){return x.indexOf("turf-")===0}).map(function(x){return caches.delete(x)}))}).then(go,go)}else go()}).catch(function(){})}catch(e){}}check();document.addEventListener("visibilitychange",function(){if(!document.hidden)check()});window.addEventListener("pageshow",function(e){if(e.persisted)check()});})();
 </script>
-<script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=37",{updateViaCache:"none"}).catch(function(){})})}</script>
+<script>(function(){if(!("serviceWorker" in navigator)||!/^https?:$/.test(location.protocol))return;var reloaded=false;navigator.serviceWorker.addEventListener("controllerchange",function(){if(reloaded)return;reloaded=true;var u=new URL(location.href);if(!u.searchParams.has("fresh")){u.searchParams.set("fresh",Date.now());location.replace(u.toString())}});function reg(){navigator.serviceWorker.register("sw.js?v=38",{updateViaCache:"none"}).then(function(r){if(r.waiting)r.waiting.postMessage({type:"SKIP_WAITING"});r.addEventListener("updatefound",function(){var w=r.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&navigator.serviceWorker.controller)w.postMessage({type:"SKIP_WAITING"})})});try{r.update()}catch(e){}}).catch(function(){})}if(document.readyState==="complete")reg();else window.addEventListener("load",reg);document.addEventListener("visibilitychange",function(){if(!document.hidden&&navigator.serviceWorker.getRegistration)navigator.serviceWorker.getRegistration().then(function(r){if(r)try{r.update()}catch(e){}})});})();</script>
 </body>
 </html>
