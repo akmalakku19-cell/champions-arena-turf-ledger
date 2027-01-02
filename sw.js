@@ -1,5 +1,5 @@
-/* Turf Ledger v39 Analyst compact neat + force-update fix kept. Old check reloaded ?v= only which cache-first SW answered stale, one try only. Now navigation network-first, ?fresh= bypass, own-cache-only cleanup. Sync/API POST + cross-origin untouched. Data localStorage/Drive. */
-var CACHE = "turf-v39";
+/* Turf Ledger v40 Friendly Reminder invite + force-update fix kept. Old check reloaded ?v= only which cache-first SW answered stale, one try only. Now navigation network-first, ?fresh= bypass, own-cache-only cleanup. Sync/API POST + cross-origin untouched. Data localStorage/Drive. */
+var CACHE = "turf-v40";
 var CORE = ["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./apple-touch-icon.png","./turf-logo.jpg","./hero-1.jpg","./hero-2.jpg"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
