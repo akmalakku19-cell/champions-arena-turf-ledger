@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION:34 -->
+<!-- APP_VERSION:35 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -1848,17 +1848,28 @@ function rowBars(el,map,cls,emptyMsg){
 }
 function catMap(list,type){var m={};list.filter(function(e){return e.type===type;}).forEach(function(e){var cat=(type==="expense"&&isWorkingFeeEntry(e))?"Working fee":e.category;m[cat]=(m[cat]||0)+(+e.cash||0)+(+e.bank||0);});return m;}
 function expenseCatMap(list,t){var m=catMap(list,"expense");if(t&&t.feeAuto>0)m["Working fee"]=(m["Working fee"]||0)+t.feeAuto;return m;}
-/* Expense report: individual entries — Category | Description | Cash | Bank. */
+/* Expense report (Abdul 2027-01-02): Category | Cash | Bank only —
+   no description, same category combined into one row. Working fee
+   (recorded + calculated) merges into one "Working fee" row, last.
+   Grouped cash/bank sums equal totals() cashExp/bankExp. */
 function expenseRows(list,t){
-  var rows=list.filter(function(e){return e.type==="expense";}).slice()
-    .sort(function(a,b){return String(a.date||"").localeCompare(String(b.date||""));})
-    .map(function(e){return{category:isWorkingFeeEntry(e)?"Working fee":(e.category||"—"),description:e.notes||"—",cash:+e.cash||0,bank:+e.bank||0,date:e.date||""};});
-  if(t&&t.feeMonths&&t.feeMonths.length){
-    t.feeMonths.forEach(function(f){rows.push({category:"Working fee",description:"10% working fee · "+f.month,cash:f.cash||0,bank:f.bank||0,date:f.date||""});});
-  }else if(t&&t.feeAuto>0){
-    rows.push({category:"Working fee",description:"10% working fee",cash:t.feeCashAuto||0,bank:t.feeBankAuto||0,date:""});
+  var m={},order=[];
+  function add(cat,cash,bank){
+    cat=String(cat||"").trim()||"—";
+    if(!m[cat]){m[cat]={category:cat,cash:0,bank:0};order.push(cat);}
+    m[cat].cash+=+cash||0;m[cat].bank+=+bank||0;
   }
-  return rows;
+  list.filter(function(e){return e.type==="expense";}).forEach(function(e){
+    add(isWorkingFeeEntry(e)?"Working fee":e.category,e.cash,e.bank);
+  });
+  if(t&&t.feeAuto>0)add("Working fee",t.feeCashAuto,t.feeBankAuto);
+  return order.map(function(k){return m[k];})
+    .filter(function(r){return r.cash||r.bank;})
+    .sort(function(a,b){
+      if(a.category==="Working fee")return 1;
+      if(b.category==="Working fee")return -1;
+      return (b.cash+b.bank)-(a.cash+a.bank)||a.category.localeCompare(b.category);
+    });
 }
 function expenseGrouped(list,t){var m=expenseCatMap(list,t);return Object.keys(m).filter(function(k){return m[k]>0;}).sort(function(a,b){return m[b]-m[a]||a.localeCompare(b);}).map(function(k){return{category:k,amount:m[k]};});}
 
@@ -2126,11 +2137,11 @@ function csvText(r){
   var list=state.entries.filter(function(e){return inRange(e,r);}).sort(function(a,b){return a.date.localeCompare(b.date);});
   var rows=[["Date","Type","Category","Cash (INR)","Bank (INR)","Total (INR)","Notes"]];
   list.forEach(function(e){rows.push([e.date,e.type,e.category,e.cash||0,e.bank||0,(+e.cash||0)+(+e.bank||0),e.notes||""]);});
-  /* Expenses section: Category | Description | Cash | Bank, same as preview + PDF. */
+  /* Expenses section: Category | Cash | Bank (grouped), same as preview + PDF. */
   var t=totals(list);
-  rows.push([],["Expenses"],["Category","Description","Cash (INR)","Bank (INR)"]);
-  expenseRows(list,t).forEach(function(e){rows.push([e.category,e.description,e.cash||"",e.bank||""]);});
-  rows.push(["TOTAL (EXPENSES + WORKING FEE)","Overall "+(t.cashExp+t.bankExp),t.cashExp,t.bankExp]);
+  rows.push([],["Expenses"],["Category","Cash (INR)","Bank (INR)"]);
+  expenseRows(list,t).forEach(function(e){rows.push([e.category,e.cash||"",e.bank||""]);});
+  rows.push(["TOTAL (EXPENSES + WORKING FEE) Overall "+(t.cashExp+t.bankExp),t.cashExp,t.bankExp]);
   return rows.map(function(row){return row.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(",");}).join("\r\n");
 }
 /* minimal real PDF (text, multi-page) */
@@ -2412,7 +2423,7 @@ function reportCalendarHtml(d){
 function reportPreviewHtml(d){
   var t=d.totals,logo=reportLogoSrc();
   var rows=d.expenses.map(function(e){
-    return '<tr><td>'+esc(e.category)+'</td><td>'+esc(e.description||"—")+'</td>'+
+    return '<tr><td>'+esc(e.category)+'</td>'+
       '<td class="num">'+(e.cash?inr(e.cash):"—")+'</td><td class="num">'+(e.bank?inr(e.bank):"—")+'</td></tr>';
   }).join("");
   var partnerRows=(d.partners||[]).map(function(p){
@@ -2447,9 +2458,9 @@ function reportPreviewHtml(d){
       '</div>'+
       reportCalendarHtml(d)+
       partnerSection+
-      '<section class="rp-card"><h3>Expenses</h3><div class="sub">Category · Description · Cash · Bank'+((t.feeAuto>0)?' (incl. calculated working fee)':'')+'</div>'+
-        (d.expenses.length?'<div class="rp-tablewrap"><table class="rp-table" style="min-width:0"><thead><tr><th>Category</th><th>Description</th><th class="num">Cash (₹)</th><th class="num">Bank (₹)</th></tr></thead><tbody>'+rows+'</tbody>'+
-          '<tfoot><tr><td>TOTAL (EXPENSES + WORKING FEE)</td><td>Overall '+inr(t.cashExp+t.bankExp)+'</td><td class="num">'+inr(t.cashExp)+'</td><td class="num">'+inr(t.bankExp)+'</td></tr></tfoot></table></div>'
+      '<section class="rp-card"><h3>Expenses</h3><div class="sub">Category · Cash · Bank'+((t.feeAuto>0)?' (incl. calculated working fee)':'')+'</div>'+
+        (d.expenses.length?'<div class="rp-tablewrap"><table class="rp-table" style="min-width:0"><thead><tr><th>Category</th><th class="num">Cash (₹)</th><th class="num">Bank (₹)</th></tr></thead><tbody>'+rows+'</tbody>'+
+          '<tfoot><tr><td>TOTAL (EXPENSES + WORKING FEE)<br><span style="font-weight:600;color:#68766b">Overall '+inr(t.cashExp+t.bankExp)+'</span></td><td class="num">'+inr(t.cashExp)+'</td><td class="num">'+inr(t.bankExp)+'</td></tr></tfoot></table></div>'
           :'<div class="rp-empty">No expenses recorded in this period.</div>')+
       '</section>'+
     '</div><footer class="rp-foot"><span class="tag">Every match. Every rupee. <span>Tracked.</span></span><span>CHAMPIONS ARENA · TURF LEDGER</span><span>Gurunagar, Nellikatta</span></footer></article>';
@@ -2820,11 +2831,10 @@ function corporatePdfBlob(d,logoBase64){
     rect(0,PH-72,PW,72,"#0a100d");rect(0,PH-75,PW,3,"#d9a94a");
     if(logoBase64||typeof document!=="undefined")ops.push("q 42 0 0 42 "+M+" "+(PH-58)+" cm /Logo Do Q");
     text("Expenses",92,PH-34,20,"#ffffff",true,"left",330);
-    text(d.periodText+" | Category - Description - Cash - Bank"+((t.feeAuto>0)?" (incl. calculated working fee)":""),92,PH-53,9,"#d7e5da",false,"left",430);
+    text(d.periodText+" | Category - Cash - Bank"+((t.feeAuto>0)?" (incl. calculated working fee)":""),92,PH-53,9,"#d7e5da",false,"left",430);
     var y=PH-104;
     rect(M,y-7,CW,24,"#17211b");
     text("CATEGORY",M+10,y,8,"#ffffff",true);
-    text("DESCRIPTION",M+150,y,8,"#ffffff",true);
     text("CASH",PW-M-110,y,8,"#ffffff",true,"right",80);
     text("BANK",PW-M-10,y,8,"#ffffff",true,"right",80);
     y-=30;
@@ -2834,10 +2844,9 @@ function corporatePdfBlob(d,logoBase64){
     chunk.forEach(function(e,i){
       if(i%2===0)rect(M,y-6,CW,23,"#f7f8f5");
       line(M,y-7,PW-M,y-7,"#e7ebe6",0.5);
-      text(e.category,M+10,y,8.5,"#17211b",true,"left",135);
-      text(e.description||"-",M+150,y,8.5,"#46554a",false,"left",CW-360);
-      text(e.cash?pdfMoney(e.cash):"-",PW-M-110,y,8.5,"#17211b",true,"right",80);
-      text(e.bank?pdfMoney(e.bank):"-",PW-M-10,y,8.5,"#17211b",true,"right",80);
+      text(e.category,M+10,y,9.5,"#17211b",true,"left",CW-220);
+      text(e.cash?pdfMoney(e.cash):"-",PW-M-110,y,9.5,"#17211b",true,"right",80);
+      text(e.bank?pdfMoney(e.bank):"-",PW-M-10,y,9.5,"#17211b",true,"right",80);
       y-=23;
     });
     if(pageIdx===chunks.length-1){
@@ -5272,7 +5281,7 @@ $("bkNoteAddBtn").onclick=function(){
 $("bkFormCancel").onclick=function(){hideBkForm();bkSetTab(bkPrevTab||"dash");};
 $("bkDate").onchange=function(){renderBookings();};
 
-bkInitTimeSelects("bkStart","bkEnd",bkUpdateHint,"Turf v34",true);
+bkInitTimeSelects("bkStart","bkEnd",bkUpdateHint,"Turf v35",true);
 $("bkSyncBtn").onclick=function(){bkSyncNow(false,true);};
 $("bkSaveBtn").onclick=function(){
   var customer=$("bkCustomer").value.trim();
@@ -5808,8 +5817,8 @@ $("billDue").value=todayStr();
 applyAccent();buildPad();resetPeriodDefaults();renderAll();
 lockApp();
 if(!state.settings.pinHash||hubSessionUnlocked())showBismillahSplash();
-(function(){try{var cur=34;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store",headers:{Range:"bytes=0-300"}}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
+(function(){try{var cur=35;fetch(location.pathname+"?check="+Date.now(),{cache:"no-store",headers:{Range:"bytes=0-300"}}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION:(\d+)/);if(m&&+m[1]>cur&&sessionStorage.getItem("appUpd")!==m[1]){sessionStorage.setItem("appUpd",m[1]);var u=new URL(location.href);u.searchParams.set("v",m[1]);location.replace(u.toString());}}).catch(function(){});}catch(e){}})();
 </script>
-<script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=34",{updateViaCache:"none"}).catch(function(){})})}</script>
+<script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=35",{updateViaCache:"none"}).catch(function(){})})}</script>
 </body>
 </html>
